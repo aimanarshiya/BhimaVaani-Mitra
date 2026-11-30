@@ -2,10 +2,12 @@
 // PMFBY and next-step guidance. Presented as information only.
 // NEVER claims government portal integration, submission, or approval.
 
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { FileText, Landmark, Clock3, Phone, FolderLock } from 'lucide-react'
 import { getCopy } from '../i18n/copy'
 import type { SupportedLanguageCode } from '../i18n/languages'
+import { getPMFBYIntimation } from '../api'
+import type { PMFBYIntimation } from '../types'
 
 interface OfficialGuidanceProps {
   sessionId: string
@@ -27,6 +29,22 @@ export function OfficialGuidance({
   language,
 }: OfficialGuidanceProps) {
   const copy = getCopy(language)
+  const [intimation, setIntimation] = useState<PMFBYIntimation | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    void getPMFBYIntimation(sessionId).then((value) => {
+      if (!cancelled) setIntimation(value)
+    }).catch(() => {
+      if (!cancelled) setIntimation(null)
+    })
+    return () => { cancelled = true }
+  }, [sessionId])
+
+  const notice = intimation?.intimation_window_notice
+  const noticeText = notice
+    ? language === 'hi' ? notice.guidance_hi : language === 'te' ? notice.guidance_te : notice.guidance_en
+    : copy.guidanceDeadline
   return (
     <div className="space-y-4">
       {/* PDF download */}
@@ -78,7 +96,7 @@ export function OfficialGuidance({
             <Clock3 className="flex-shrink-0 text-amber-700" aria-hidden="true" />
             <div>
               <p className="text-sm font-medium text-gray-700 telugu-text">{copy.guidanceDeadlineLabel}</p>
-              <p className="text-sm text-gray-600 telugu-text mt-0.5">{copy.guidanceDeadline}</p>
+              <p className="text-sm text-gray-600 telugu-text mt-0.5">{noticeText}</p>
             </div>
           </div>
 
@@ -98,11 +116,6 @@ export function OfficialGuidance({
             </div>
           </div>
         </div>
-      </div>
-
-      {/* Disclaimer */}
-      <div className="bg-gray-100 rounded-xl p-4">
-        <p className="text-xs text-gray-500 telugu-text leading-relaxed">{copy.disclaimer}</p>
       </div>
     </div>
   )

@@ -45,6 +45,7 @@ STAGES = [
 ]
 
 SKIP_WORDS = {"skip", "తర్వాత", "తర్వాత చెప్తాను", "లేదు", "తెలియదు", "no", "none", "छोड़ें", "बाद में", "नहीं पता", "पता नहीं", "नहीं"}
+GREETING_ONLY_WORDS = {"hello", "hi", "namaste", "హలో", "నమస్కారం", "नमस्ते", "हेलो"}
 
 
 def _get_language(code: str):
@@ -64,6 +65,14 @@ def _next_stage(current: str) -> str:
     except ValueError:
         pass
     return "COMPLETE"
+
+
+def _is_skip_response(text: str) -> bool:
+    normalized = text.lower()
+    for punctuation in ".,!?।":
+        normalized = normalized.replace(punctuation, " ")
+    padded_text = f" {normalized.strip()} "
+    return any(f" {word} " in padded_text for word in SKIP_WORDS)
 
 
 class ConversationService:
@@ -127,23 +136,27 @@ class ConversationService:
         # Get or create report
         report = await self._get_or_create_report(session.id)
 
-        # Extract entities from user text
+        # Extract entities from user text across all fields
         existing_fields = self._report_to_fields(report)
         extracted = self.extractor.extract(effective_text, existing_fields)
 
-        # Stage-specific handling
+        # Stage-specific handling + story-level extraction on every turn
         next_stage, report_update = await self._handle_stage(
-            session, report, current_stage, effective_text, extracted
+            session, report, current_stage, effective_text, extracted, is_initial_turn=(next_turn_number <= 2)
         )
 
+        # Merge newly extracted fields (don't overwrite explicit stage updates)
         self._merge_extracted(report_update, extracted)
 
-        # Update report
+        # Update report: apply explicit stage updates (supports corrections) and fill missing fields
         if report_update:
             for k, v in report_update.items():
-                if v is not None and (getattr(report, k, None) is None or k in {"village", "farm_location_text"}):
+                if v is not None:
                     setattr(report, k, v)
             self.db.add(report)
+
+        # Dynamically jump to the next genuinely missing required field (never re-ask answered fields)
+        next_stage = self._next_missing_stage(report, current_stage, next_stage)
 
         # Advance stage
         session.stage = next_stage
@@ -177,98 +190,152 @@ class ConversationService:
         stage: str,
         text: str,
         extracted: ExtractedFields,
+        is_initial_turn: bool = False,
     ) -> tuple[str, dict]:
         """
-        Stage-specific field extraction and validation.
-        Returns (next_stage, fields_to_update).
+        Stage-specific + story-level field extraction and validation.
+        Returns (proposed_next_stage, fields_to_update).
         Never invents data. Missing = None.
         """
         update = {}
-        is_skip = any(w in text.lower() for w in SKIP_WORDS)
+        clean_text = text.strip()
+        lower_text = clean_text.lower()
+        is_skip = _is_skip_response(clean_text)
+        is_pure_greeting = lower_text.strip(".!?,। ") in GREETING_ONLY_WORDS
+
+        # Always check for explicit name & location cues in multi-sentence stories
+        story_name = self.extractor.extract_name_from_story(clean_text)
+        if story_name:
+            update["farmer_name"] = story_name
+        story_village = self.extractor.extract_village(clean_text)
+        if story_village:
+            update["village"] = story_village
+        story_dist, story_state = self.extractor.extract_location(clean_text) if not is_skip else (None, None)
+        if story_dist:
+            update["district"] = story_dist
+        if story_state:
+            update["state"] = story_state
+
+        # Preserve farmer's original descriptive story wording as incident_description
+        if is_initial_turn and not is_pure_greeting and not is_skip and len(clean_text) >= 15:
+            if not report.incident_description:
+                update["incident_description"] = clean_text
 
         if stage == "STAGE_1_GREETING":
-            # Just greeting — advance to name
-            return "STAGE_2_NAME", {}
+            return "STAGE_2_NAME", update
 
         elif stage == "STAGE_2_NAME":
-            name = self.extractor.extract_name(text) if not is_skip else None
-            if name:
-                update["farmer_name"] = name
-                return "STAGE_3_LOCATION", update
-            return stage, update
+            if is_pure_greeting or is_skip:
+                return stage, update
+            # On the opening story turn, avoid treating a multi-field story without an explicit name cue as a name
+            is_multi_field_story = is_initial_turn and bool(
+                extracted.crop_type or extracted.incident_type or extracted.affected_area_acres or story_dist
+            )
+            if not update.get("farmer_name") and not is_multi_field_story:
+                name = self.extractor.extract_name(clean_text)
+                if name:
+                    update["farmer_name"] = name
+            return "STAGE_3_LOCATION", update
 
         elif stage == "STAGE_3_LOCATION":
-            village = self.extractor.extract_village(text)
-            district, state = self.extractor.extract_location(text) if not is_skip else (None, None)
-            if village:
-                update["village"] = village
-            if district:
-                update["district"] = district
-            if state:
-                update["state"] = state
-            # Store raw text as farm_location_text if nothing structured extracted
-            if not village and not district and not is_skip:
-                update["farm_location_text"] = text
-            if district or report.district:
-                return "STAGE_4_CROP", update
-            return stage, update
+            if not is_skip and not update.get("district"):
+                # Accept direct district text if user replied with an unfamiliar district name
+                if len(clean_text) <= 80:
+                    update["district"] = clean_text[:100]
+                else:
+                    update["farm_location_text"] = clean_text
+            return "STAGE_4_CROP", update
 
         elif stage == "STAGE_4_CROP":
             crop = extracted.crop_type
             if crop:
                 update["crop_type"] = crop
             elif not is_skip:
-                update["crop_type"] = text.strip()[:255]  # Accept raw text if not parseable
-            if update.get("crop_type") or report.crop_type:
-                return "STAGE_5_INCIDENT", update
-            return stage, update
+                update["crop_type"] = clean_text[:255]
+            return "STAGE_5_INCIDENT", update
 
         elif stage == "STAGE_5_INCIDENT":
             incident = extracted.incident_type
             if incident:
                 update["incident_type"] = incident
-                update["incident_description"] = text.strip()
+                update["incident_description"] = clean_text
             elif not is_skip:
-                update["incident_type"] = text.strip()[:255]
-                update["incident_description"] = text.strip()
-            if update.get("incident_type") or report.incident_type:
-                return "STAGE_6_DATE", update
-            return stage, update
+                update["incident_type"] = clean_text[:255]
+                update["incident_description"] = clean_text
+            return "STAGE_6_DATE", update
 
         elif stage == "STAGE_6_DATE":
             d = extracted.incident_date
             if d:
                 update["incident_date"] = d
-            # Even if date not parseable, store raw text in description
-            if not is_skip and not d:
-                note = f"नुकसान की तारीख (दर्ज पाठ): {text.strip()}" if lang.code == "hi" else f"నష్టం తేదీ (నమోదైన పాఠ్యం): {text.strip()}"
+                return "STAGE_7_AREA", update
+            if not is_skip:
+                note = (
+                    f"नुकसान की तारीख (दर्ज पाठ): {clean_text}"
+                    if session.language_code == "hi"
+                    else f"నష్టం తేదీ (నమోదైన పాఠ్యం): {clean_text}"
+                )
                 update["additional_notes"] = note
-            if d or report.incident_date:
+            if report.incident_date:
                 return "STAGE_7_AREA", update
             return stage, update
 
         elif stage == "STAGE_7_AREA":
             area = extracted.affected_area_acres
             pct = extracted.loss_percentage
-            if area:
+            if area is not None:
                 update["affected_area_acres"] = area
-            if pct:
+            if pct is not None:
                 update["loss_percentage"] = pct
-            if not is_skip and not area:
-                update["loss_description"] = text.strip()
+            if not is_skip and area is None:
+                update["loss_description"] = clean_text
             return "STAGE_8_EVIDENCE", update
 
         elif stage == "STAGE_8_EVIDENCE":
-            # Evidence is uploaded separately; here we just note intent
             if not is_skip:
-                update["additional_notes"] = f"ఆధారాలు: {text.strip()}"
+                update["additional_notes"] = (
+                    f"साक्ष्य: {clean_text}" if session.language_code == "hi" else f"ఆధారాలు: {clean_text}"
+                )
             return "STAGE_9_CONFIRM", update
 
         elif stage == "STAGE_9_CONFIRM":
-            # Only the report confirmation endpoint can confirm after review.
-            return "STAGE_9_CONFIRM", {}
+            return "STAGE_9_CONFIRM", update
 
-        return _next_stage(stage), {}
+        return _next_stage(stage), update
+
+    @staticmethod
+    def _next_missing_stage(report: CropReport, current_stage: str, proposed_stage: str) -> str:
+        """
+        Determine the next stage dynamically from the 7 ClaimReady required fields.
+        Never re-asks already populated fields.
+        """
+        if proposed_stage == "STAGE_9_CONFIRM" or current_stage == "STAGE_9_CONFIRM":
+            # Verify all required fields are actually present before confirm
+            pass
+
+        if current_stage == "STAGE_6_DATE" and proposed_stage == "STAGE_6_DATE":
+            # Unparseable date clarification requested
+            return "STAGE_6_DATE"
+
+        if not report.farmer_name:
+            return "STAGE_2_NAME"
+        if not report.district:
+            return "STAGE_3_LOCATION"
+        if not report.crop_type:
+            return "STAGE_4_CROP"
+        if not report.incident_type:
+            return "STAGE_5_INCIDENT"
+        if not report.incident_date:
+            return "STAGE_6_DATE"
+        if report.affected_area_acres is None:
+            return "STAGE_7_AREA"
+        if not (report.loss_description or report.incident_description):
+            return "STAGE_5_INCIDENT"
+
+        # All 7 core required fields are complete!
+        if current_stage == "STAGE_8_EVIDENCE" or proposed_stage == "STAGE_9_CONFIRM":
+            return "STAGE_9_CONFIRM"
+        return "STAGE_8_EVIDENCE"
 
     async def _generate_reply(
         self,
@@ -334,7 +401,10 @@ class ConversationService:
         """Merge only values explicitly detected in the farmer's submitted text."""
         for field_name in (
             "state", "district", "crop_type", "incident_type", "incident_date",
-            "affected_area_acres", "loss_percentage",
+            "affected_area_acres", "loss_percentage", "mandal", "mobile_number",
+            "survey_number", "crop_season", "crop_growth_stage", "incident_time",
+            "incident_cause", "pmfby_enrolled", "insurance_company",
+            "insurance_policy_number", "insured_crop_season", "insured_crop",
         ):
             value = getattr(extracted, field_name, None)
             if value is not None:

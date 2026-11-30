@@ -1,11 +1,11 @@
 """
 BhimaVaani — Evidence file upload router.
-POST /sessions/{id}/evidence — upload evidence files
+POST /sessions/{id}/evidence — upload evidence files with magic-byte content validation.
 GET  /sessions/{id}/evidence — list uploaded files
 """
 import logging
 import mimetypes
-import os
+import re
 import uuid
 from pathlib import Path
 
@@ -23,11 +23,48 @@ router = APIRouter(prefix="/api/v1/sessions", tags=["evidence"])
 settings = get_settings()
 
 ALLOWED_TYPES = {
-    "image/jpeg", "image/png", "image/webp", "image/gif",
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+    "image/gif",
     "application/pdf",
-    "image/heic", "image/heif",
+    "image/heic",
+    "image/heif",
 }
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".pdf", ".heic", ".heif"}
+
+EXT_TO_CANONICAL_MIME = {
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".webp": "image/webp",
+    ".gif": "image/gif",
+    ".pdf": "application/pdf",
+    ".heic": "image/heic",
+    ".heif": "image/heif",
+}
+
+HEIF_BRANDS = {b"heic", b"heix", b"hevc", b"hevx", b"mif1", b"msf1"}
+SAFE_SESSION_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
+
+
+def _matches_signature(ext: str, contents: bytes) -> bool:
+    """Verify actual file magic bytes match the declared extension."""
+    if not contents:
+        return False
+    if ext in {".jpg", ".jpeg"}:
+        return contents.startswith(b"\xFF\xD8\xFF")
+    if ext == ".png":
+        return contents.startswith(b"\x89PNG\r\n\x1a\n")
+    if ext == ".gif":
+        return contents.startswith(b"GIF87a") or contents.startswith(b"GIF89a")
+    if ext == ".webp":
+        return len(contents) >= 12 and contents[:4] == b"RIFF" and contents[8:12] == b"WEBP"
+    if ext == ".pdf":
+        return contents.startswith(b"%PDF-")
+    if ext in {".heic", ".heif"}:
+        return len(contents) >= 12 and contents[4:8] == b"ftyp" and contents[8:12] in HEIF_BRANDS
+    return False
 
 
 @router.post("/{session_id}/evidence", response_model=EvidenceFileOut, status_code=201)
@@ -37,6 +74,9 @@ async def upload_evidence(
     description: str = Form(default=""),
     db: AsyncSession = Depends(get_db),
 ):
+    if not SAFE_SESSION_RE.match(session_id):
+        raise HTTPException(status_code=400, detail="Invalid session identifier")
+
     # Get report
     result = await db.execute(
         select(CropReport).where(CropReport.session_id == session_id)
@@ -47,43 +87,69 @@ async def upload_evidence(
     if report.farmer_confirmed:
         raise HTTPException(status_code=409, detail="Evidence cannot be changed after report confirmation")
 
-    # Validate file type
-    ext = Path(file.filename or "").suffix.lower()
-    mime = file.content_type or mimetypes.guess_type(file.filename or "")[0] or ""
+    # Sanitize filename and validate extension + declared MIME
+    safe_original_name = Path(file.filename or "evidence").name[:255]
+    ext = Path(safe_original_name).suffix.lower()
+    raw_mime = (file.content_type or "").split(";")[0].strip().lower()
+    guessed_mime = mimetypes.guess_type(safe_original_name)[0] or ""
+    mime = raw_mime or guessed_mime
 
-    if ext not in ALLOWED_EXTENSIONS and mime not in ALLOWED_TYPES:
+    if ext not in ALLOWED_EXTENSIONS:
         raise HTTPException(
             status_code=422,
             detail=(
-                f"File type not allowed. "
-                f"Accepted: JPG, PNG, WebP, GIF, PDF. "
+                "File type not allowed. "
+                "Accepted: JPG, PNG, WebP, GIF, HEIC, HEIF, PDF. "
                 f"Got: {ext or mime}"
             ),
         )
 
+    if raw_mime and raw_mime not in ALLOWED_TYPES and raw_mime != "application/octet-stream":
+        raise HTTPException(
+            status_code=422,
+            detail=f"MIME type {raw_mime} is not allowed for evidence uploads.",
+        )
+
     # Read and validate size
-    contents = await file.read()
+    contents = await file.read(settings.max_upload_bytes + 1)
+    if len(contents) == 0:
+        raise HTTPException(status_code=422, detail="Uploaded file is empty.")
     if len(contents) > settings.max_upload_bytes:
         raise HTTPException(
             status_code=413,
             detail=f"File too large. Maximum: {settings.max_upload_mb}MB",
         )
 
-    # Store safely — no original filename in path, UUID-based
-    upload_dir = Path(settings.upload_dir) / session_id
+    # Validate actual file content signature against extension
+    if not _matches_signature(ext, contents):
+        raise HTTPException(
+            status_code=422,
+            detail=f"File content does not match declared {ext} format.",
+        )
+
+    # Store safely — UUID-based filename inside resolved upload_dir
+    base_upload_dir = Path(settings.upload_dir).resolve()
+    upload_dir = (base_upload_dir / session_id).resolve()
+    if not upload_dir.is_relative_to(base_upload_dir):
+        raise HTTPException(status_code=400, detail="Invalid upload path")
     upload_dir.mkdir(parents=True, exist_ok=True)
+
     stored_name = f"{uuid.uuid4()}{ext}"
-    stored_path = upload_dir / stored_name
+    stored_path = (upload_dir / stored_name).resolve()
+    if not stored_path.is_relative_to(upload_dir):
+        raise HTTPException(status_code=400, detail="Invalid file path")
 
     with open(stored_path, "wb") as f:
         f.write(contents)
 
+    canonical_mime = EXT_TO_CANONICAL_MIME.get(ext, mime or "application/octet-stream")
+
     # Save to DB
     ev = EvidenceFile(
         report_id=report.id,
-        original_name=file.filename or stored_name,
+        original_name=safe_original_name,
         stored_path=str(stored_path),
-        mime_type=mime or f"image/{ext.lstrip('.')}",
+        mime_type=canonical_mime,
         size_bytes=len(contents),
         description=description[:500] if description else None,
     )
@@ -96,7 +162,7 @@ async def upload_evidence(
         stored_path.unlink(missing_ok=True)
         raise
 
-    logger.info(f"Evidence uploaded: session={session_id}, file={stored_name}, size={len(contents)}")
+    logger.info("Evidence uploaded: session=%s, file=%s, size=%d", session_id, stored_name, len(contents))
     return ev
 
 

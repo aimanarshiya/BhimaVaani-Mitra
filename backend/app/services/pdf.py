@@ -240,7 +240,7 @@ class PDFService:
             logger.info(f"PDF generated: {output_path}")
             return str(output_path)
         except Exception as e:
-            logger.error(f"PDF generation failed: {e}", exc_info=True)
+            logger.error("PDF generation failed: %s", type(e).__name__)
             return None
 
     def _build_html(self, report, evidence_files: list, is_demo: bool, claimready_data: Optional[dict], language_code: str = "te") -> str:
@@ -302,7 +302,11 @@ class PDFService:
 
         # Farmer details
         na_label = "लागू नहीं (Not Applicable)" if language_code == "hi" else "వర్తించదు (Not Applicable)"
-        farmer_fields = ["farmer_name", "state", "district", "village", "farm_location_text", "insurance_policy_number", "insurance_company", "patwari_name", "revenue_circle", "witnesses"]
+        farmer_fields = [
+            "farmer_name", "mobile_number", "state", "district", "mandal", "village", "address",
+            "farm_location_text", "survey_number", "land_area_acres", "ownership_status",
+            "patwari_name", "patwari_contact", "revenue_circle", "witnesses", "local_authority_info",
+        ]
         def _fmt_val(v):
             if v is None or str(v) == "":
                 return ""
@@ -314,7 +318,14 @@ class PDFService:
             farmer_rows = "<p>विवरण उपलब्ध नहीं / Not provided</p>" if language_code == "hi" else "<p>వివరాలు అందించబడలేదు / Not provided</p>"
 
         # Crop & incident details
-        crop_fields = ["crop_type", "crop_variety", "sowing_date", "incident_type", "incident_date", "affected_area_acres", "loss_percentage", "incident_description", "loss_description", "additional_notes"]
+        crop_fields = [
+            "crop_type", "crop_variety", "crop_season", "crop_growth_stage", "sowing_date",
+            "incident_type", "incident_date", "incident_time", "incident_cause",
+            "affected_area_acres", "estimated_affected_quantity", "loss_percentage",
+            "farmer_loss_estimate", "incident_description", "loss_description", "additional_notes",
+            "pmfby_enrolled", "insurance_company", "insurance_policy_number",
+            "insured_crop_season", "insured_crop", "sum_insured",
+        ]
         crop_rows = "".join(
             _make_field_row(FIELD_LABELS[key][local_key], FIELD_LABELS[key]["en"], escape(str(getattr(report, key, None) or "")))
             for key in crop_fields

@@ -3,7 +3,9 @@ BhimaVaani — Health check router.
 """
 from datetime import datetime
 
-from fastapi import APIRouter, Depends
+import logging
+
+from fastapi import APIRouter, Depends, Response
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,16 +15,18 @@ from app.schemas import HealthOut
 
 router = APIRouter(prefix="/api/v1", tags=["health"])
 settings = get_settings()
+logger = logging.getLogger(__name__)
 
 
 @router.get("/health", response_model=HealthOut)
-async def health_check(db: AsyncSession = Depends(get_db)):
+async def health_check(response: Response, db: AsyncSession = Depends(get_db)):
     db_ok = False
     try:
         await db.execute(text("SELECT 1"))
         db_ok = True
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Health check database query failed: %s", type(exc).__name__)
+        response.status_code = 503
 
     return HealthOut(
         status="ok" if db_ok else "degraded",

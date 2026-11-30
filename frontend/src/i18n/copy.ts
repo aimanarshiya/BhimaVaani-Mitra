@@ -12,9 +12,8 @@ const hi: typeof te = {
   noMic: 'माइक्रोफ़ोन की अनुमति नहीं मिली। आप लिखकर जारी रख सकते हैं।',
   sttUnavailable: 'इस ब्राउज़र में बोलकर लिखने की सुविधा उपलब्ध नहीं है। आप लिखकर जारी रख सकते हैं।',
   sttFailed: 'बोली पहचान नहीं सकी। फिर कोशिश करें या लिखकर जवाब दें।', networkError: 'नेटवर्क में समस्या है। फिर कोशिश करें।',
-  claimReadyHeading: 'रिपोर्ट की पूर्णता', claimReadyComplete: 'ज़रूरी जानकारी पूरी है', claimReadyIncomplete: 'कुछ ज़रूरी जानकारी बाकी है',
+  claimReadyHeading: 'रिपोर्ट की पूर्णता', claimReadyComplete: 'रिपोर्ट की जानकारी पूरी है', claimReadyIncomplete: 'कुछ ज़रूरी जानकारी बाकी है',
   missingRequired: 'ज़रूरी जानकारी बाकी:', missingRecommended: 'सुझाई गई जानकारी बाकी:',
-  claimReadyDisclaimer: 'यह स्थिति केवल रिपोर्ट की पूर्णता बताती है। यह बीमा पात्रता, नुकसान सत्यापन या मुआवज़े की स्वीकृति नहीं है।',
   uploadHeading: 'तस्वीरें या दस्तावेज़ जोड़ें', uploadHint: 'JPG, PNG या PDF; अधिकतम 10 MB', uploadConsent: 'आपके द्वारा जोड़ी गई फाइलें केवल इस रिपोर्ट से जुड़ी हैं। आधार या बैंक विवरण की आवश्यकता नहीं है।',
   uploadButton: 'फाइल चुनें', uploadSuccess: 'अपलोड पूरा हुआ', uploadError: 'अपलोड विफल हुआ', noEvidence: 'कोई फाइल अपलोड नहीं की गई',
   confirmHeading: 'रिपोर्ट की जाँच करें', confirmBody: 'नीचे दी गई जानकारी की जाँच करें और ज़रूरत हो तो सुधारें।', confirmButton: 'रिपोर्ट की पुष्टि करें', editButton: 'सुधारें',
@@ -28,7 +27,6 @@ const hi: typeof te = {
   pdfLanguageNote: 'आपकी रिपोर्ट हिंदी और अंग्रेज़ी में तैयार होगी।', pdfConfirmFirst: 'PDF पाने से पहले रिपोर्ट की पुष्टि करें।',
   reportIdLabel: 'रिपोर्ट पहचान संख्या',
   demoBanner: 'नमूना रिपोर्ट — अभ्यास के लिए, सरकारी आवेदन नहीं',
-  disclaimer: 'यह रिपोर्ट किसान द्वारा दी गई जानकारी पर आधारित है। यह सरकारी या बीमा स्वीकृति, पात्रता या मुआवज़े की गारंटी नहीं है।',
   fields: {
     farmer_name: 'किसान का नाम', state: 'राज्य', district: 'ज़िला', village: 'गाँव', crop_type: 'फसल', crop_variety: 'फसल की किस्म', sowing_date: 'बुवाई की तारीख',
     affected_area_acres: 'प्रभावित क्षेत्र (एकड़)', incident_type: 'नुकसान का कारण', incident_date: 'नुकसान की तारीख', incident_description: 'नुकसान का विवरण',

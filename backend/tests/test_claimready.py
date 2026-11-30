@@ -51,11 +51,61 @@ def test_full_required_fields_complete(svc):
         crop_type="వరి",
         incident_type="వరదలు",
         incident_date=date(2026, 10, 15),
+        affected_area_acres=3.5,
+        loss_description="భారీ వర్షాలతో పంట మునిగింది",
     )
     check = svc.evaluate(report)
     assert check.score_pct == 100.0
     assert check.is_claimready is True
     assert len(check.missing_required) == 0
+
+
+def test_missing_affected_area_blocks_claimready(svc):
+    report = _make_report(
+        farmer_name="రాఘవేంద్ర రెడ్డి",
+        district="కృష్ణా",
+        crop_type="వరి",
+        incident_type="వరదలు",
+        incident_date=date(2026, 10, 15),
+        affected_area_acres=None,
+        loss_description="వరదల వల్ల నష్టం",
+    )
+    check = svc.evaluate(report)
+    assert check.is_claimready is False
+    assert "affected_area_acres" in [m["field"] for m in check.missing_required]
+
+
+def test_missing_loss_description_blocks_claimready(svc):
+    report = _make_report(
+        farmer_name="రాఘవేంద్ర రెడ్డి",
+        district="కృష్ణా",
+        crop_type="వరి",
+        incident_type="వరదలు",
+        incident_date=date(2026, 10, 15),
+        affected_area_acres=2.0,
+        loss_description=None,
+        incident_description=None,
+    )
+    check = svc.evaluate(report)
+    assert check.is_claimready is False
+    assert "loss_description" in [m["field"] for m in check.missing_required]
+
+
+def test_unknown_loss_percentage_still_allows_claimready(svc):
+    """Farmers who do not know loss_percentage must not be forced to invent one."""
+    report = _make_report(
+        farmer_name="రాఘవేంద్ర రెడ్డి",
+        district="కృష్ణా",
+        crop_type="వరి",
+        incident_type="వరదలు",
+        incident_date=date(2026, 10, 15),
+        affected_area_acres=2.0,
+        loss_description="వరద నష్టం",
+        loss_percentage=None,
+    )
+    check = svc.evaluate(report)
+    assert check.is_claimready is True
+    assert "loss_percentage" in [m["field"] for m in check.missing_recommended]
 
 
 def test_partial_required_fields(svc):
@@ -116,7 +166,9 @@ def test_recommended_fields_not_required(svc):
         crop_type="వరి",
         incident_type="వరదలు",
         incident_date=date(2026, 10, 15),
-        # All recommended missing
+        affected_area_acres=2.5,
+        loss_description="వరద నష్టం",
+        # All recommended (village, state, loss_percentage, crop_variety) missing
     )
     check = svc.evaluate(report)
     assert check.is_claimready is True

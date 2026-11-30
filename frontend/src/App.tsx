@@ -79,9 +79,10 @@ export default function App() {
       try {
         const restoredSession = await getSession(savedSessionId)
         if (cancelled || !isSupportedLanguage(restoredSession.language_code)) return
-        const [restoredTurns, restoredReport, restoredEvidence, restoredClaimReady] = await Promise.all([
-          getTurns(savedSessionId), getReport(savedSessionId).catch(() => null), getEvidence(savedSessionId).catch(() => []), getClaimReady(savedSessionId).catch(() => null),
-        ])
+        const restoredTurns = await getTurns(savedSessionId)
+        const hasSubmittedTurn = restoredTurns.some((turn) => turn.role === 'user')
+        const restoredReport = hasSubmittedTurn ? await getReport(savedSessionId).catch(() => null) : null
+        const restoredEvidence = restoredReport ? await getEvidence(savedSessionId).catch(() => []) : []
         if (cancelled) return
         setSession(restoredSession)
         setSelectedLang(restoredSession.language_code)
@@ -89,7 +90,7 @@ export default function App() {
         setCurrentMessage([...restoredTurns].reverse().find((turn) => turn.role === 'system')?.raw_text || '')
         setReport(restoredReport)
         setEvidenceFiles(restoredEvidence)
-        setClaimReady(restoredClaimReady)
+        setClaimReady(null)
         setIsDemo(restoredSession.is_demo)
         setIsRestoredSession(true)
         setScreen(restoredSession.status === 'completed' ? 'complete' : 'conversation')
@@ -362,6 +363,7 @@ export default function App() {
               currentStage={stage}
               report={report}
               systemMessage={currentMessage}
+              hasUserTurns={turns.some((t) => t.role === 'user')}
               onUserReply={handleUserReply}
               onUpdateReport={handleUpdateReport}
               isLoading={loading}

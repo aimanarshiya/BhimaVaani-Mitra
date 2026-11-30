@@ -27,6 +27,7 @@ interface ProgressiveReportFormProps {
   currentStage: string
   report: CropReport | null
   systemMessage: string
+  hasUserTurns?: boolean
   onUserReply: (text: string, isVoice: boolean, originalTranscript?: string) => Promise<boolean>
   onUpdateReport: (fields: Partial<CropReport>) => Promise<CropReport | null>
   isLoading: boolean
@@ -41,6 +42,7 @@ export function ProgressiveReportForm({
   currentStage,
   report,
   systemMessage,
+  hasUserTurns = false,
   onUserReply,
   onUpdateReport,
   isLoading,
@@ -159,13 +161,20 @@ export function ProgressiveReportForm({
 
   // Determine spoken prompt text for the active step
   const activeSpokenPrompt = useMemo(() => {
+    if (!hasUserTurns) {
+      return systemMessage || (
+        language === 'hi'
+          ? 'नमस्ते! बताइए क्या हुआ। आप अपनी पूरी समस्या अपने शब्दों में बोलकर या लिखकर बता सकते हैं।'
+          : 'నమస్కారం, నేను మీ భీమావాణిని. మీ పంట నష్టం గురించి మాకు చెప్పండి. నేను నివేదికను తయారు చేస్తాను.'
+      )
+    }
     if (!activeStep) return ''
     // Use backend/Gemini systemMessage when activeStep maps directly to current backend stage
     if (activeStep.backendStage && activeStep.backendStage === currentStage && systemMessage) {
       return systemMessage
     }
     return activeStep.title[language]
-  }, [activeStep, currentStage, systemMessage, language])
+  }, [hasUserTurns, activeStep, currentStage, systemMessage, language])
 
   // Stable refs for TTS and speech controls
   const speakRef = useRef(tts.speak)
@@ -177,9 +186,9 @@ export function ProgressiveReportForm({
 
   // Auto-speak active question when step changes
   useEffect(() => {
-    if (!activeStep || !activeSpokenPrompt || isLoading || localBusy || !tts.voicesReady) return
+    if ((!activeStep && hasUserTurns) || !activeSpokenPrompt || isLoading || localBusy || !tts.voicesReady) return
 
-    const stepKey = `${activeStep.id}:${activeSpokenPrompt}`
+    const stepKey = `${hasUserTurns ? activeStep?.id : 'q_initial_story'}:${activeSpokenPrompt}`
 
     if (isRestoredSession && !restoredHandledRef.current) {
       restoredHandledRef.current = true
@@ -341,6 +350,8 @@ export function ProgressiveReportForm({
 
   const getCardState = (step: QuestionStepDef, idx: number): CardState => {
     if (activeStep && step.id === activeStep.id) return 'current'
+    // If field data was already extracted from the farmer's story, mark it Filled immediately
+    if (getStepSummary(step)) return 'filled'
     if (idx < activeStepIndex) return 'filled'
     if (currentStage === 'STAGE_9_CONFIRM' || currentStage === 'COMPLETE') return 'filled'
     return 'waiting'
@@ -357,9 +368,27 @@ export function ProgressiveReportForm({
 
   const handleSubmitCurrent = async (e?: React.FormEvent) => {
     if (e) e.preventDefault()
-    if (!activeStep || busy) return
+    if ((!activeStep && hasUserTurns) || busy) return
     setLocalError(null)
     stopAudioAndMic()
+
+    if (!hasUserTurns) {
+      const val = answerText.trim()
+      if (!val) {
+        setLocalError(labels.validationEmpty)
+        return
+      }
+      const isVoice = Boolean(originalTranscript)
+      const ok = await onUserReply(val, isVoice, isVoice ? originalTranscript : undefined)
+      if (ok) {
+        setAnswerText('')
+        setOriginalTranscript('')
+        speech.resetTranscript()
+      }
+      return
+    }
+
+    if (!activeStep) return
 
     // Handle special non-turn steps saved directly to report
     if (activeStep.id === 'q_state') {
@@ -603,7 +632,134 @@ export function ProgressiveReportForm({
         </div>
       )}
 
-      {/* Numbered Progressive Question Cards */}
+      {/* Initial Story Screen (shown first before any user turn) */}
+      {!hasUserTurns ? (
+        <div className="bg-white border-2 border-[#1b365d] rounded-md p-5 sm:p-6 shadow-md space-y-4" aria-live="polite">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <span className="badge-info" lang={language}>
+              {language === 'hi' ? 'अपनी समस्या बताएँ' : 'మీ సమస్యను వివరించండి'}
+            </span>
+            {tts.isLoading && (
+              <span className="inline-flex items-center gap-1.5 text-xs text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded font-medium" lang={language}>
+                <Loader2 size={13} className="animate-spin" aria-hidden="true" />
+                <span>{labels.loadingAudio}</span>
+              </span>
+            )}
+            {tts.isSpeaking && (
+              <span className="inline-flex items-center gap-1.5 text-xs text-[#1f6e43] bg-[#eaf4ee] border border-[#b7dfc6] px-2.5 py-1 rounded font-semibold" lang={language}>
+                <Volume2 size={14} aria-hidden="true" />
+                <span>{labels.speaking}</span>
+              </span>
+            )}
+          </div>
+
+          <div>
+            <h2 className="text-xl sm:text-2xl font-bold text-[#1b365d]" lang={language}>
+              {language === 'hi' ? 'बताइए क्या हुआ' : 'ఏం జరిగిందో చెప్పండి'}
+            </h2>
+            <p className="text-sm text-gray-700 mt-1.5 leading-relaxed" lang={language}>
+              {language === 'hi'
+                ? 'अपनी पूरी समस्या अपने शब्दों में बोलकर या लिखकर बताएँ (नाम, गाँव/ज़िला, फसल, नुकसान का कारण, तारीख और एकड़)। हम सुनकर आपकी स्थिति समझेंगे और केवल ज़रूरी बचे हुए सवाल पूछेंगे।'
+                : 'మీ సమస్యను మీ స్వంత మాటల్లో మాట్లాడి లేదా టైప్ చేసి వివరించండి (పేరు, గ్రామం/జిల్లా, పంట, నష్ట కారణం, తేదీ మరియు ఎకరాలు). మేము విని, మీ పరిస్థితిని అర్థం చేసుకుని మిగిలిన ముఖ్య ప్రశ్నలు మాత్రమే అడుగుతాము.'}
+            </p>
+          </div>
+
+          <div>
+            <button
+              type="button"
+              onClick={() => {
+                if (isAudioBusy) {
+                  tts.cancel()
+                } else {
+                  if (speech.state === 'listening' || speech.state === 'requesting') {
+                    speech.stopListening()
+                  }
+                  tts.speak(activeSpokenPrompt)
+                }
+              }}
+              disabled={busy}
+              className="text-xs px-3 py-1.5 rounded border border-gray-300 bg-gray-50 hover:bg-gray-100 text-[#1b365d] font-semibold inline-flex items-center gap-1.5"
+              lang={language}
+            >
+              {isAudioBusy ? <VolumeX size={14} aria-hidden="true" /> : <Volume2 size={14} aria-hidden="true" />}
+              <span>{isAudioBusy ? labels.stopAudio : labels.replay}</span>
+            </button>
+          </div>
+
+          <form onSubmit={handleSubmitCurrent} className="space-y-3">
+            {speech.isAvailable && (
+              <VoiceRecordControl
+                language={language}
+                speechState={speech.state}
+                disabled={busy || isAudioBusy}
+                onStartListening={speech.startListening}
+                onStopListening={speech.stopListening}
+              />
+            )}
+
+            {speech.interimTranscript && (
+              <div className="px-3 py-2 bg-blue-50 border border-blue-200 rounded text-xs text-blue-900">
+                <span className="font-semibold">{labels.interimPrefix}</span>
+                <span lang={language}>{speech.interimTranscript}</span>
+              </div>
+            )}
+
+            <textarea
+              value={answerText}
+              onChange={(e) => setAnswerText(e.target.value)}
+              placeholder={
+                language === 'hi'
+                  ? 'उदाहरण: मेरा नाम राम कुमार है, गाँव रामपुर जिला सीतापुर में मेरी 3 एकड़ धान की फसल कल भारी बारिश से खराब हो गई…'
+                  : 'ఉదాహరణ: నా పేరు వెంకటేశ్వర రావు, గ్రామం కొత్తపల్లి జిల్లా కృష్ణాలో నా 4 ఎకరాల వరి పంట నిన్న భారీ వర్షాలకు దెబ్బతిన్నది…'
+              }
+              className="input-field min-h-24 resize-y py-2.5 text-sm w-full"
+              rows={4}
+              disabled={busy}
+              lang={language}
+            />
+
+            <button
+              type="submit"
+              disabled={busy || !answerText.trim()}
+              className="btn-primary text-sm sm:text-base inline-flex items-center justify-center gap-2 w-full sm:w-auto px-6 py-3"
+              lang={language}
+            >
+              {busy ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
+              <span>{busy ? labels.savingAnswer : (language === 'hi' ? 'अपनी बात भेजें और रिपोर्ट बनाएँ' : 'వివరాలు పంపండి మరియు నివేదిక తయారు చేయండి')}</span>
+            </button>
+
+            {!speech.isAvailable && (
+              <p role="status" className="text-xs text-gray-500" lang={language}>{labels.voiceUnavailable}</p>
+            )}
+            {speech.state === 'error_no_mic' && (
+              <p role="status" className="text-xs text-amber-800 flex items-center gap-1.5" lang={language}>
+                <AlertCircle size={14} aria-hidden="true" />
+                <span>{labels.micDenied}</span>
+              </p>
+            )}
+            {speech.error === 'no_speech' && speech.state === 'idle' && (
+              <p role="status" className="text-xs text-amber-800 flex items-center gap-1.5" lang={language}>
+                <AlertCircle size={14} aria-hidden="true" />
+                <span>{labels.noSpeech}</span>
+              </p>
+            )}
+            {speech.state === 'error_failed' && (
+              <p role="status" className="text-xs text-amber-800 flex items-center gap-1.5" lang={language}>
+                <AlertCircle size={14} aria-hidden="true" />
+                <span>{labels.micError}</span>
+              </p>
+            )}
+          </form>
+
+          {localError && (
+            <p role="alert" className="text-xs text-red-700 flex items-center gap-1.5" lang={language}>
+              <AlertCircle size={14} aria-hidden="true" />
+              <span>{localError}</span>
+            </p>
+          )}
+        </div>
+      ) : (
+      /* Numbered Progressive Question Cards (after initial story) */
       <div className="space-y-3">
         {visibleSteps.map((step, index) => {
           const cardState = getCardState(step, index)
@@ -979,6 +1135,26 @@ export function ProgressiveReportForm({
                     </div>
                   )}
 
+                  {/* Explicit "Not sure / Not estimated" helper for farmer-estimated loss percentage */}
+                  {step.id === 'q_affected_area' && (
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-gray-600">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const note = language === 'hi' ? ' (अनुमानित प्रतिशत पता नहीं)' : ' (అంచనా శాతం తెలియదు)'
+                          if (!answerText.includes(note.trim())) {
+                            setAnswerText((prev) => (prev.trim() ? `${prev.trim()}${note}` : note.trim()))
+                          }
+                        }}
+                        disabled={busy}
+                        className="px-2.5 py-1 rounded border border-gray-300 bg-gray-50 hover:bg-gray-100 text-[#1b365d] font-medium"
+                        lang={language}
+                      >
+                        {language === 'hi' ? 'अनुमानित प्रतिशत पता नहीं (Not sure)' : 'అంచనా శాతం తెలియదు (Not sure)'}
+                      </button>
+                    </div>
+                  )}
+
                   {/* Submit & Optional Skip Actions */}
                   <div className="flex flex-wrap items-center gap-2 pt-1">
                     <button
@@ -1042,6 +1218,7 @@ export function ProgressiveReportForm({
           )
         })}
       </div>
+      )}
     </div>
   )
 }

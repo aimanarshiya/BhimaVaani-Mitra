@@ -225,6 +225,8 @@ class TestClaimReadyLogic:
             crop_type="వరి",
             incident_type="వరదలు",
             incident_date=date(2026, 10, 15),
+            affected_area_acres=3.0,
+            loss_description="వరదల వల్ల పంట నష్టం",
         )
         check = self.svc.evaluate(r)
         assert float(check.score_pct) == 100.0
@@ -274,6 +276,8 @@ class TestClaimReadyLogic:
             crop_type="వరి",
             incident_type="వరదలు",
             incident_date=date(2026, 10, 15),
+            affected_area_acres=2.0,
+            loss_description="వరద నష్టం",
             # All recommended absent
         )
         check = self.svc.evaluate(r)

@@ -5,7 +5,7 @@ Extracts structured fields from Telugu and English farmer text.
 """
 import re
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, timedelta
 from typing import Optional
 
 
@@ -157,13 +157,28 @@ class ExtractedFields:
     state: Optional[str] = None
     district: Optional[str] = None
     village: Optional[str] = None
+    mandal: Optional[str] = None
+    mobile_number: Optional[str] = None
+    survey_number: Optional[str] = None
     crop_type: Optional[str] = None
+    crop_season: Optional[str] = None
+    crop_growth_stage: Optional[str] = None
     incident_type: Optional[str] = None
     incident_date: Optional[date] = None
+    incident_time: Optional[str] = None
+    incident_cause: Optional[str] = None
     affected_area_acres: Optional[float] = None
     loss_percentage: Optional[float] = None
+    estimated_affected_quantity: Optional[str] = None
+    farmer_loss_estimate: Optional[str] = None
     incident_description: Optional[str] = None
     additional_notes: Optional[str] = None
+    pmfby_enrolled: Optional[str] = None
+    insurance_company: Optional[str] = None
+    insurance_policy_number: Optional[str] = None
+    insured_crop_season: Optional[str] = None
+    insured_crop: Optional[str] = None
+    sum_insured: Optional[float] = None
 
 
 class EntityExtractor:
@@ -225,8 +240,88 @@ class EntityExtractor:
             result.district, result.state = self._extract_location(normalized)
         if result.village is None:
             result.village = self.extract_village(normalized)
+        if result.mandal is None:
+            result.mandal = self._extract_marker_value(normalized, ("మండలం", "मंडल", "mandal"))
+        if result.mobile_number is None:
+            result.mobile_number = self._extract_mobile(normalized)
+        if result.survey_number is None:
+            result.survey_number = self._extract_marker_value(normalized, ("సర్వే నంబర్", "survey number", "खसरा"))
+        if result.crop_season is None:
+            result.crop_season = self._extract_crop_season(normalized)
+        if result.crop_growth_stage is None:
+            result.crop_growth_stage = self._extract_growth_stage(normalized)
+        if result.incident_time is None:
+            result.incident_time = self._extract_incident_time(normalized)
+        if result.incident_cause is None:
+            result.incident_cause = self._extract_incident_cause(normalized)
+        if result.pmfby_enrolled is None:
+            result.pmfby_enrolled = self._extract_pmfby_enrollment(normalized)
+        if result.insurance_policy_number is None:
+            result.insurance_policy_number = self._extract_policy_number(normalized)
+        if result.insurance_company is None:
+            result.insurance_company = self._extract_insurance_company(normalized)
 
         return result
+
+    @staticmethod
+    def _extract_marker_value(text: str, markers: tuple[str, ...]) -> Optional[str]:
+        for marker in markers:
+            match = re.search(rf"(?:{re.escape(marker)})\s*[:=-]?\s*([^\s,，।.!?\n]+(?:\s+[^\s,，।.!?\n]+)?)", text, re.IGNORECASE)
+            if match:
+                value = match.group(1).strip()
+                if value:
+                    return value[:255]
+        return None
+
+    @staticmethod
+    def _extract_mobile(text: str) -> Optional[str]:
+        match = re.search(r"(?<!\d)([6-9]\d{9})(?!\d)", text)
+        return match.group(1) if match else None
+
+    @staticmethod
+    def _extract_crop_season(text: str) -> Optional[str]:
+        match = re.search(r"(kharif|rabi|zaid|ఖరీఫ్|రబీ|జాయిడ్|खरीफ|रबी|जायद)", text, re.IGNORECASE)
+        return match.group(1) if match else None
+
+    @staticmethod
+    def _extract_growth_stage(text: str) -> Optional[str]:
+        match = re.search(r"(post-harvest|post harvest|harvested|sowing|flowering|vegetative|కోత|కోత అనంతర|నాట్లు|పుష్పించే|कटाई|बुवाई|फूल)", text, re.IGNORECASE)
+        return match.group(1) if match else None
+
+    @staticmethod
+    def _extract_incident_time(text: str) -> Optional[str]:
+        match = re.search(r"(?<!\d)(?:సాయంత్రం|ఉదయం|మధ్యాహ్నం|రాత్రి|सुबह|दोपहर|शाम|रात|morning|afternoon|evening|night)\s*[^\n,।.!?]*", text, re.IGNORECASE)
+        return match.group(0).strip()[:50] if match else None
+
+    @staticmethod
+    def _extract_incident_cause(text: str) -> Optional[str]:
+        incident = None
+        incident_match = re.search(r"(flood|drought|hail|hailstorm|storm|fire|pest|inundation|బाढ़|వరద|కరువు|వడగళ్ళు|తెగులు|मूसा|सूखा|ओलावृष्टि|कीट|बाढ़)", text, re.IGNORECASE)
+        if incident_match:
+            incident = incident_match.group(1)
+        return incident[:255] if incident else None
+
+    @staticmethod
+    def _extract_pmfby_enrollment(text: str) -> Optional[str]:
+        lower = text.lower()
+        if re.search(r"(pmfby|pradhan mantri fasal bima|పీఎంఎఫ్బివై|प्रधानमंत्री फसल बीमा)", lower):
+            if re.search(r"(not enrolled|no insurance|no pmfby|లేదు|లేదు బీమా|नहीं है|नहीं मिली|बिना बीमा)", lower):
+                return "no"
+            if re.search(r"(enrolled|insured|yes|ఉంది|అవును|हां|हाँ|बीमा है)", lower):
+                return "yes"
+        if re.search(r"(తెలియదు|पता नहीं|not sure|unknown)", lower):
+            return "unknown"
+        return None
+
+    @staticmethod
+    def _extract_policy_number(text: str) -> Optional[str]:
+        match = re.search(r"(?:policy|pólisy|పాలసీ|पॉलिसी)\s*(?:number|no|నంబర్|नंबर)?\s*[:=-]?\s*([A-Z0-9][A-Z0-9/-]{3,30})", text, re.IGNORECASE)
+        return match.group(1).strip() if match else None
+
+    @staticmethod
+    def _extract_insurance_company(text: str) -> Optional[str]:
+        match = re.search(r"(?:insurance company|insurer|బీమా సంస్థ|बीमा कंपनी)\s*[:=-]?\s*([^\n,।.!?]{2,100})", text, re.IGNORECASE)
+        return match.group(1).strip()[:255] if match else None
 
     def _extract_crop(self, text: str) -> Optional[str]:
         tl = text.lower()
@@ -281,6 +376,28 @@ class EntityExtractor:
                 except ValueError:
                     continue
 
+        # Relative dates are used only when their direction is clear.
+        tl_date = text.lower()
+        if any(w in text for w in ("आज", "ఈ రోజు", "ఈరోజు")) or re.search(r"\btoday\b", tl_date):
+            return date.today()
+        if "నిన్న" in text or re.search(r"\byesterday\b", tl_date):
+            return date.today() - timedelta(days=1)
+        if "మొన్న" in text:
+            return date.today() - timedelta(days=2)
+
+        hindi_past_context = any(
+            word in text
+            for word in ("हुआ", "हुई", "हुए", "था", "थी", "थे", "गया", "गई", "गए", "आया", "आई", "आए")
+        )
+        hindi_future_context = any(
+            word in text
+            for word in ("होगा", "होगी", "होंगे", "हूँगा", "हूँगी", "जाएगा", "जाएगी", "आएगा", "आएगी")
+        )
+        if "कल" in text and hindi_past_context and not hindi_future_context:
+            return date.today() - timedelta(days=1)
+        if "परसों" in text and hindi_past_context and not hindi_future_context:
+            return date.today() - timedelta(days=2)
+
         # Hindi month names
         month_map_hi = {
             "जनवरी": 1, "फ़रवरी": 2, "फरवरी": 2, "मार्च": 3, "अप्रैल": 4,
@@ -289,11 +406,19 @@ class EntityExtractor:
         }
         for month_hi, month_num in month_map_hi.items():
             if month_hi in text:
-                day_match = re.search(r"(\d{1,2})", text)
-                year_match = re.search(r"(20\d{2})", text)
+                year_match = re.search(r"(?<!\d)(20\d{2})(?!\d)", text)
+                month_pattern = re.escape(month_hi)
+                day_match = re.search(
+                    rf"(?<!\d)(\d{{1,2}})(?!\d)\s*(?:तारीख(?: को)?)?\s*{month_pattern}",
+                    text,
+                )
+                if not day_match:
+                    day_match = re.search(rf"{month_pattern}\s*(\d{{1,2}})(?!\d)", text)
                 try:
-                    day = int(day_match.group(1)) if day_match else 1
-                    year = int(year_match.group(1)) if year_match else datetime.now().year
+                    if not day_match or not year_match:
+                        continue
+                    day = int(day_match.group(1))
+                    year = int(year_match.group(1))
                     return date(year, month_num, day)
                 except (ValueError, AttributeError):
                     continue
@@ -306,11 +431,19 @@ class EntityExtractor:
         }
         for month_te, month_num in month_map_te.items():
             if month_te in text:
-                day_match = re.search(r"(\d{1,2})", text)
-                year_match = re.search(r"(20\d{2})", text)
+                year_match = re.search(r"(?<!\d)(20\d{2})(?!\d)", text)
+                month_pattern = re.escape(month_te)
+                day_match = re.search(
+                    rf"(?<!\d)(\d{{1,2}})(?!\d)\s*(?:తేదీ(?:న)?)?\s*{month_pattern}",
+                    text,
+                )
+                if not day_match:
+                    day_match = re.search(rf"{month_pattern}\s*(\d{{1,2}})(?!\d)", text)
                 try:
-                    day = int(day_match.group(1)) if day_match else 1
-                    year = int(year_match.group(1)) if year_match else datetime.now().year
+                    if not day_match or not year_match:
+                        continue
+                    day = int(day_match.group(1))
+                    year = int(year_match.group(1))
                     return date(year, month_num, day)
                 except (ValueError, AttributeError):
                     continue
@@ -377,7 +510,10 @@ class EntityExtractor:
         # Accept an explicitly marked Hindi district even when it is not in
         # the limited legacy state lookup above. Keep the farmer's wording;
         # do not guess its state from an unfamiliar district name.
-        marked_district = re.search(r"(?:जिला|ज़िला)\s*[:：-]?\s*([^,،।.!?]+)", text)
+        marked_district = re.search(
+            r"(?:जिला|ज़िला)\s*[:：-]?\s*([^\s,،।.!?]+(?:\s+(?!(?:में|की|का|के|से|है|पर)(?=\s|$|[,،।.!?]))[^\s,،।.!?]+){0,1})",
+            text,
+        )
         if marked_district:
             district = marked_district.group(1).strip()
             if district:
@@ -410,34 +546,54 @@ class EntityExtractor:
         """Public location extraction method used by the conversation service."""
         return self._extract_location(text)
 
+    def extract_name_from_story(self, text: str) -> Optional[str]:
+        """Extract farmer name from a multi-sentence story ONLY when an explicit name cue is present."""
+        patterns = [
+            r"(?:मेरा नाम|నా పేరు|నాపేరు|my name is)\s+([^\s,،।.!?]+(?:\s+(?!है\b|हूँ\b|हूं\b|गाँव\b|गांव\b|ग्राम\b|जिला\b|ज़िला\b|గ్రామం\b|జిల్లా\b|में\b|లో\b)[^\s,،।.!?]+){0,2})",
+        ]
+        for p in patterns:
+            m = re.search(p, text, re.IGNORECASE)
+            if m:
+                candidate = re.sub(r"[.,!?।]$", "", m.group(1)).strip()
+                candidate = re.sub(r"\s+(?:है|हूँ|हूं)$", "", candidate).strip()
+                if 2 <= len(candidate) <= 60:
+                    return candidate
+        return None
+
     def extract_name(self, text: str) -> Optional[str]:
         """
         Extract a farmer name from a greeting/name response.
-        Strategy: take first meaningful token sequence (2-4 words).
+        Strategy: check explicit cue first, then fall back to short reply.
         Does NOT invent or complete names.
         """
+        explicit = self.extract_name_from_story(text)
+        if explicit:
+            return explicit
+
         # Remove common preambles
-        text = re.sub(
+        cleaned = re.sub(
             r"(मेरा नाम|मेरा नाम है|मैं हूँ|मैं हूं|నా పేరు|నాపేరు|నాకు పేరు|my name is|i am|i'm|నేను)\s*",
             "",
             text,
             flags=re.IGNORECASE,
         ).strip()
 
-        # Remove trailing punctuation
-        text = re.sub(r"[.,!?।]$", "", text).strip()
+        # Remove trailing punctuation and trailing Hindi 'है'
+        cleaned = re.sub(r"\s+(?:है|हूँ|हूं)$", "", cleaned).strip()
+        cleaned = re.sub(r"[.,!?।]$", "", cleaned).strip()
 
-        if 2 <= len(text) <= 80:
-            return text
+        if 2 <= len(cleaned) <= 80:
+            return cleaned
         return None
 
     def extract_village(self, text: str) -> Optional[str]:
         """
         Extract village name. Looks for explicit markers.
         """
+        stop_after = r"(?!(?:जिला|ज़िला|जिल्ला|తాలూకా|మండలం|జిల్లా|mandal|district|में|లో|है|से|का|की|के)(?=\s|$|[,،।.!?]))"
         patterns = [
-            r"(?:मेरा गाँव|मेरा गांव|हमारा गाँव|हमारा गांव|गाँव|गांव|ग्राम|village)[:\s]+([^\s,،।]+(?:\s[^\s,،।]+)?)",
-            r"(?:మా గ్రామం|మా ఊరు|గ్రామం|village|gram|oor)[:\s]+([^\s,،।]+(?:\s[^\s,،।]+)?)",
+            rf"(?:मेरा गाँव|मेरा गांव|हमारा गाँव|हमारा गांव|गाँव|गांव|ग्राम|village)[:\s]+([^\s,،।]+(?:\s+{stop_after}[^\s,،।]+)?)",
+            rf"(?:మా గ్రామం|మా ఊరు|గ్రామం|village|gram|oor)[:\s]+([^\s,،।]+(?:\s+{stop_after}[^\s,،।]+)?)",
             r"([^\s,،।]+(?:\s[^\s,،।]+)?)\s+(?:గ్రామం|village|mandal|మండలం)",
         ]
         for p in patterns:

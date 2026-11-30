@@ -81,39 +81,62 @@ class CropReport(Base):
     id = Column(String(36), primary_key=True, default=_uuid)
     session_id = Column(String(36), ForeignKey("sessions.id", ondelete="CASCADE"), nullable=False, unique=True)
 
-    # Farmer identity
+    # A. Farmer identity
     farmer_name = Column(String(255), nullable=True)
+    mobile_number = Column(String(20), nullable=True)
 
     # Location
     state = Column(String(100), nullable=True)
     district = Column(String(100), nullable=True)
+    mandal = Column(String(100), nullable=True)
     village = Column(String(255), nullable=True)
-    farm_location_text = Column(Text, nullable=True)
+    address = Column(Text, nullable=True)
 
-    # Crop
+    # B. Farm
+    farm_location_text = Column(Text, nullable=True)
+    survey_number = Column(String(100), nullable=True)
+    land_area_acres = Column(Numeric(10, 2), nullable=True)
+    ownership_status = Column(String(100), nullable=True)
+
+    # C. Crop
     crop_type = Column(String(255), nullable=True)
     crop_variety = Column(String(255), nullable=True)
+    crop_season = Column(String(50), nullable=True)
     sowing_date = Column(Date, nullable=True)
+    crop_growth_stage = Column(String(100), nullable=True)
 
-    # Loss
+    # D. Incident & E. Loss
     affected_area_acres = Column(Numeric(10, 2), nullable=True)
     incident_type = Column(String(255), nullable=True)
     incident_date = Column(Date, nullable=True)
+    incident_time = Column(String(50), nullable=True)
     incident_description = Column(Text, nullable=True)
+    incident_cause = Column(String(255), nullable=True)
     loss_percentage = Column(Numeric(5, 2), nullable=True)
+    estimated_affected_quantity = Column(String(150), nullable=True)
+    farmer_loss_estimate = Column(String(255), nullable=True)
     loss_description = Column(Text, nullable=True)
 
-    # Insurance (optional)
+    # F. Insurance (conditional / optional)
+    pmfby_enrolled = Column(String(20), nullable=True)
     insurance_policy_number = Column(String(100), nullable=True)
     insurance_company = Column(String(255), nullable=True)
+    insured_crop_season = Column(String(50), nullable=True)
+    insured_crop = Column(String(255), nullable=True)
+    sum_insured = Column(Numeric(12, 2), nullable=True)
 
-    # Administrative (optional)
+    # G. Administrative / Local officials (optional)
     patwari_name = Column(String(255), nullable=True)
+    patwari_contact = Column(String(100), nullable=True)
     revenue_circle = Column(String(255), nullable=True)
     witnesses = Column(Text, nullable=True)
+    local_authority_info = Column(Text, nullable=True)
     additional_notes = Column(Text, nullable=True)
 
-    # Status
+    # I. Farmer declaration & status
+    review_status = Column(String(30), nullable=False, default="draft")
+    corrections_log = Column(JSON, nullable=True)
+    generation_consent = Column(Boolean, nullable=False, default=False)
     farmer_confirmed = Column(Boolean, nullable=False, default=False)
     confirmed_at = Column(DateTime, nullable=True)
     pdf_path = Column(String(500), nullable=True)
@@ -133,6 +156,7 @@ class EvidenceFile(Base):
     stored_path = Column(String(500), nullable=False)
     mime_type = Column(String(100), nullable=False)
     size_bytes = Column(Integer, nullable=False)
+    evidence_category = Column(String(50), nullable=False, default="crop_photo")
     description = Column(Text, nullable=True)
     uploaded_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 

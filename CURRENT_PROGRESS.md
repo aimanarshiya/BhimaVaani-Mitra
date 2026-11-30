@@ -1,8 +1,8 @@
 # BhimaVaani Mitra — Current Progress
 
-**Last Updated:** 2026-11-29 (Phase 2 implementation)
+**Last Updated:** 2026-11-30 (Phase 2 operational preflight)
 **Deadline:** 2026-11-30 23:59 IST
-**Status:** 🔄 Phase 2 — Building and verifying working prototype
+**Status:** ✅ Live integration complete; voice 1.30x and pitch-preservation implementation complete; adult-male Telugu voice and physical speaker verification pending
 
 ---
 
@@ -11,7 +11,7 @@
 | Phase | Status | Description |
 |-------|--------|-------------|
 | Phase 1 | ✅ Complete | Architecture, decisions, risk assessment, roadmap |
-| Phase 2 | 🔄 In Progress | Full end-to-end implementation + Docker build |
+| Phase 2 | ⚠️ Preflight complete; live migration pending | Model, migration, PMFBY, PDF, and test work exists; live MySQL and live backend container are not synchronized |
 | Phase 3 | 🕐 Pending | Demo video + pitch deck |
 
 ---
@@ -319,9 +319,109 @@ python tests/test_claimready_standalone.py → 10/10 PASS ✅
 - **Checks:** `docker compose config --quiet` (exit 0), `docker exec bhimavaani-backend pytest` (**136 passed**), `npm --prefix frontend run build` (**PASS**, 21.02s; deployed to `bhimavaani-frontend`), `http://localhost/` serves `<html lang="en">`, `/api/v1/health` returns `db_connected: true`.
 - **Report:** `project_docs/audit/2026-11-30_documentation_and_config_audit.md`.
 
+## Judge-Readiness Phase 1 — Read-Only Forensic Audit (2026-11-30)
+
+- **Files Inspected:** `README.md`, `CURRENT_PROGRESS.md`, `docker-compose.yml`, `.env.example`, `backend/app/services/claimready.py`, `backend/app/routers/evidence.py`, `backend/tests/test_claimready.py`, `backend/tests/test_evidence.py`, `frontend/src/i18n/copy.ts`, `frontend/src/components/EvidenceUpload.tsx`, `nginx/default.conf`.
+- **Confirmed Findings:**
+  - `P0` ([F-01]): `ClaimReadyService` only required 5 fields (`farmer_name`, `district`, `crop_type`, `incident_type`, `incident_date`), marking reports 100% complete even when `affected_area_acres` or nature of observed loss was missing.
+  - `P1` ([F-02]): `evidence.py` used `and` instead of `or` for extension/MIME validation, lacked magic-byte signature verification, did not reject 0-byte files, and had HEIC/HEIF mismatch with `EvidenceUpload.tsx`.
+  - `P1` ([F-03]): `q_affected_area` lacked an explicit `"Not sure / Not estimated"` option for farmer-estimated `loss_percentage`.
+- **Report:** `project_docs/audit/2026-11-30_final_judge_readiness_audit.md`.
+- **Status:** Phase 1 complete; proceeding to Phase 2 (P0 ClaimReady fixes & tests).
+
+## Judge-Readiness Phase 2 — P0 ClaimReady & Report Completeness (2026-11-30)
+
+- **Files Changed:** `backend/app/services/claimready.py`, `backend/tests/test_claimready.py`, `backend/tests/test_unit.py`, `backend/tests/test_reports.py`, `frontend/src/i18n/copy.ts`, `frontend/src/i18n/te.ts`, `frontend/src/components/ReportPreview.tsx`, `frontend/src/components/ProgressiveReportForm.tsx`.
+- **Changes Made:**
+  - Expanded `REQUIRED_FIELDS` in `claimready.py` from 5 to 7 core fields (`farmer_name`, `district`, `crop_type`, `incident_type`, `incident_date`, `affected_area_acres`, `loss_description` satisfied by `loss_description` or `incident_description`).
+  - Kept `village`, `state`, `loss_percentage`, and `crop_variety` in `RECOMMENDED_FIELDS` so farmers are never forced to invent a percentage.
+  - Added explicit `"Not sure"` quick button for farmer-estimated `loss_percentage` in `ProgressiveReportForm.tsx` (`q_affected_area`).
+  - Updated ClaimReady UI text and disclaimers in `claimready.py`, `copy.ts`, and `te.ts`.
+  - Added tests for missing `affected_area_acres`, missing `loss_description`, and unknown `loss_percentage` in `test_claimready.py`.
+- **Status:** Phase 2 complete; proceeding to Phase 3 (Evidence validation hardening & security review).
+
+## Judge-Readiness Phase 3 — Evidence Validation & Security Hardening (2026-11-30)
+
+- **Files Changed:** `backend/app/routers/evidence.py`, `frontend/src/components/EvidenceUpload.tsx`, `backend/tests/test_evidence.py`.
+- **Changes Made:**
+  - Added magic-byte signature validation (`_matches_signature`) for JPEG, PNG, GIF, WebP, HEIC/HEIF, and PDF, rejecting spoofed extensions, mismatched MIME types, and 0-byte uploads.
+  - Added `SAFE_SESSION_RE` validation, `Path.name` filename sanitization, and `Path.resolve().is_relative_to()` containment checks.
+  - Aligned `EvidenceUpload.tsx` and `evidence.py` on supported formats (`JPG, PNG, WebP, GIF, HEIC, HEIF, PDF`).
+  - Added 5 new security/validation tests in `test_evidence.py`.
+- **Status:** Phase 3 complete; proceeding to Phase 4 (README & product consistency).
+
+## Judge-Readiness Phases 4–7 — README Alignment, Acceptance Tests & Final Audit (2026-11-30)
+
+- **Files Changed:** `README.md`, `project_docs/audit/2026-11-30_final_judge_readiness_audit.md`.
+- **Changes Made:**
+  - Aligned `README.md` with `"Supported languages in this version: Hindi and Telugu."`, 7-field ClaimReady policy, magic-byte validated evidence formats (`JPG, PNG, WebP, GIF, HEIC, HEIF, PDF`), and explicit hackathon prototype security disclosure.
+  - Fixed `ClaimReadyCheck(...)` constructor kwargs in `backend/app/services/claimready.py`.
+- **Tests Executed:**
+  - `npm --prefix frontend run build` → **PASS** (0 errors, 10.42s; deployed to `bhimavaani-frontend`).
+  - `docker compose config --quiet` → **PASS** (exit code 0).
+  - `docker exec bhimavaani-backend pytest` → **144 passed in 10.65s**.
+  - `docker exec bhimavaani-backend python /app/tests/verify_scenarios_ae.py` → **ALL PASSED** (Scenarios A–E).
+  - `git diff --check` → **PASS** (exit code 0).
+- **Remaining Issues:** Physical Chrome speaker/mic walkthrough and visual PDF page inspection on host machine before recording the 3-minute demo.
+- **Completion Status:** Phases 1–7 complete.
+
+## Conversational Story-to-Report — Complete (2026-11-30)
+
+- **Investigation (`project_docs/audit/2026-11-30_conversational_story_investigation.md`):** Traced rigid stage transitions, stuck date/location stages, ignored corrections, lost interim speech on fast release, and name-first frontend lock.
+- **Implementation (`project_docs/audit/2026-11-30_conversational_story_implementation.md`):**
+  - Updated `hi/language.py` and `te/language.py` opening prompts to invite the farmer's full story (`"बताइए क्या हुआ..."` / `"ఏం జరిగిందో చెప్పండి..."`).
+  - Enhanced `extractor.py` (`extract_name_from_story`, relative dates like `"कल"`/`"నిన్న"`/`"yesterday"`, clause-bounded `marked_district` and `extract_village` using `(?=\s|$|[,،।.!?])` instead of `\b` after Devanagari characters).
+  - Updated `conversation.py` (`_handle_stage`, `_next_missing_stage`, `process_turn`) to extract all fields from any turn, preserve story wording as `incident_description`, allow corrections, never get stuck on unfamiliar districts, and dynamically skip already-collected required fields.
+  - Updated `frontend/src/hooks/useVoiceInput.ts` (`continuous = true`, interim transcript promotion on `onend`/`stopListening`), `frontend/src/components/ProgressiveReportForm.tsx` (`hasUserTurns` story-first card + filled-step awareness), and `frontend/src/App.tsx`.
+  - Added `backend/tests/test_conversational_story.py` (5 async tests) and updated `README.md`.
+- **Verification:**
+  - `npm --prefix frontend run build` → **PASS** (`20.66s`, deployed to `bhimavaani-frontend`).
+  - `docker exec bhimavaani-backend pytest` → **149 passed in 15.68s** (0 failed).
+  - `docker exec bhimavaani-backend python /app/tests/verify_scenarios_ae.py` → **ALL PASSED** (Scenarios A–E).
+  - `docker exec bhimavaani-backend python /app/tests/verify_sprint_e2e.py` → **ALL PASSED** (HI & TE full journeys + PDFs).
+
 ## Agri-Tech Visual Upgrade — Farm Field Background & Farmer Hero Banner (2026-11-30)
 
 - **Local High-Resolution Imagery:** Added `frontend/public/images/indian-farm-bg.jpg` (984 KB, sunlit Indian paddy fields) and `frontend/public/images/farmer-hero.jpg` (891 KB, smiling Indian farmer using a smartphone in a sunlit field).
 - **Full-Page Background & Frosted Overlay (`frontend/src/index.css`):** Set `/images/indian-farm-bg.jpg` as fixed cover background with soft dark-green readability gradient and frosted `.workspace-shell` backdrop blur, keeping all `.card` and form elements crisp pure white (`#ffffff`) with high contrast.
 - **Hero Banner & Voice-to-Claim-Form Graphic (`frontend/src/components/WelcomePage.tsx`):** Added 2-column hero layout pairing the farmer photograph with a localized 3-step visual workflow (`Voice → Claim Form → PDF Report`).
 - **Verification:** `npm --prefix frontend run build` (**PASS**, 12.65s; deployed to `bhimavaani-frontend`), both images verified `HTTP 200` at `http://localhost/images/...`.
+
+## Localhost Docker Recovery — 2026-11-30
+
+- **Root cause:** Docker Desktop/Linux engine was stopped (`docker-desktop` WSL 2 distribution stopped; Docker API pipe unavailable), leaving localhost without the Docker-managed Nginx listener.
+- **Recovery:** Started Docker Desktop. Existing Compose services restarted under their restart policies; no rebuild, migration, volume operation, or database write was performed.
+- **Verification:** Compose config valid; MySQL/backend healthy; frontend/Nginx running; Nginx syntax and internal upstream checks passed; localhost, assets, health (`db_connected=true`, version `2.0.0`), and languages API returned HTTP 200. Browser rendered the welcome page with no console errors or failed requests.
+- **Data preservation:** Existing MySQL volume remains attached. Read-only counts recorded in the repair report; no data-changing tests were run.
+- **Reports:** [Diagnosis](project_docs/audit/2026-11-30_localhost_docker_failure_diagnosis.md) and [repair/verification](project_docs/audit/2026-11-30_localhost_docker_repair_and_verification.md).
+- **Remaining:** Docker Desktop's per-distro WSL integration UI setting, full farmer workflow in an isolated database, and physical microphone/speaker checks were not tested.
+
+## Final Release Preparation — 2026-11-30
+
+- Backend suite: **163 passed** in a disposable, network-isolated container using in-memory SQLite; no live MySQL test records were created.
+- Frontend TypeScript/production build passed; all four Compose services are running, with MySQL/backend healthy and host ports bound to `127.0.0.1`.
+- Frontend, health, docs, OpenAPI, and language routes returned HTTP 200. After the restore fix, browser reload had no failed requests or console/page errors.
+- Hindi/Telugu isolated workflows, ClaimReady, confirmation/reference, PDF generation/download, evidence validation, and size limiting passed automated tests.
+- No migration or database reset was run. The existing MySQL volume remains. A previously recorded count of 46 sessions/478 turns differs from current read-only counts of 47/479; origin is unconfirmed and requires owner review.
+- Physical mic/speaker quality, external gTTS availability, and visual PDF glyph review remain manual. App remains demo-only: no authentication; optional Google providers may receive prompt text.
+- No staging, commit, or push. The dirty worktree predates this pass and requires explicit owner review.
+- Reports: [final readiness audit](project_docs/audit/2026-11-30_final_release_readiness_audit.md) and [implementation report](project_docs/audit/2026-11-30_final_release_implementation_report.md).
+
+## Final Submission Execution — 2026-11-30
+
+- Existing application is running: localhost HTTP 200; API health HTTP 200 with database connected. No rebuild or live database write was needed.
+- Telugu partial-story extraction smoke check passed without persisting a session. The previous isolated backend suite remains **163 passed**; the sanitized fixture's focused test passed **7/7**.
+- Preparing the explicitly authorized minimum release set: application/config/schema/forward migration, related tests, README and submission docs, plus current audit/progress/demo instructions. Rollback migration and historical exploratory audits remain excluded but preserved.
+- The staged file list, final build/check results, release commit hash, and push result will be recorded in [the final submission execution report](project_docs/audit/2026-11-30_final_submission_execution.md).
+- No database migration, reset, volume deletion, or additional live test session was created.
+- Demo recording was not available here; use the actual-screen [video recording script](project_docs/demo/VIDEO_RECORDING_SCRIPT.md). Do not claim a video exists until recorded.
+
+## Final GitHub Blocker Investigation — 2026-11-30
+
+- Read-only MySQL queries account for the `46/478` → `47/479` net increase: one new Telugu demo session at `18:31:15 IST` with one system greeting only; no farmer turn, report, evidence, or ClaimReady row. The record is consistent with a browser/API session initialization, but the actor/client cannot be proven from available logs. No database rows were changed.
+- Verified the visible acceptance stack is on a separate Docker network and has its own database volume; it is not evidenced as the source of the added main-app record.
+- Candidate contact-pattern scan found one plausible phone-like fixture value, repeated in a test and assertion. Replaced with a non-contact placeholder; isolated test: **7 passed**. No high-confidence credential signatures or tracked private data files found.
+- Local `.env` and SQL dump remain ignored/untracked; configured uploads/PDF/TTS directories are ignored and empty on disk; application runtime data remains in Docker volumes.
+- Worktree inventory remains **43 modified tracked + 29 untracked + 0 staged**. The final audit now provides the exact A/B/C candidate inventory and provenance limits. Historical entries above are retained.
+- **Publication is not ready for approval** until the owner selects files, reviews the rollback migration and pre-existing worktree, and acknowledges the demo-only security limitations.
+- Reports: [final readiness audit](project_docs/audit/2026-11-30_final_release_readiness_audit.md) and [implementation report](project_docs/audit/2026-11-30_final_release_implementation_report.md).

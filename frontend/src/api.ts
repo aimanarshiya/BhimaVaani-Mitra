@@ -110,6 +110,10 @@ export async function getClaimReady(sessionId: string) {
   return request<import('./types').ClaimReadyStatus>(`/sessions/${sessionId}/claimready`)
 }
 
+export async function getPMFBYIntimation(sessionId: string) {
+  return request<import('./types').PMFBYIntimation>(`/sessions/${sessionId}/pmfby-intimation`)
+}
+
 export async function downloadPDF(sessionId: string): Promise<Blob> {
   const url = `${BASE}/sessions/${sessionId}/pdf`
   const res = await fetch(url)

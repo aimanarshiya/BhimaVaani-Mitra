@@ -7,6 +7,7 @@ import pytest
 
 from app.services.extractor import EntityExtractor
 from app.services.pdf import PDFService
+from app.routers import reports as reports_router
 
 
 LANGUAGE_JOURNEYS = [
@@ -44,7 +45,7 @@ def test_hindi_marked_unknown_district_is_preserved_without_guessing_state():
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("journey", LANGUAGE_JOURNEYS, ids=["hindi", "telugu"])
-async def test_language_journey_persists_preview_confirmation_and_pdf(client, journey, tmp_path):
+async def test_language_journey_persists_preview_confirmation_and_pdf(client, journey, tmp_path, monkeypatch):
     created = await client.post("/api/v1/sessions/", json={"language_code": journey["code"]})
     assert created.status_code == 201
     session_id = created.json()["session"]["id"]
@@ -80,6 +81,15 @@ async def test_language_journey_persists_preview_confirmation_and_pdf(client, jo
     )
     assert confirmed.status_code == 200, confirmed.text
     assert confirmed.json()["reference"].startswith("BVM-")
+    confirmed_report = await client.get(f"/api/v1/sessions/{session_id}/report")
+    assert confirmed_report.json()["id"] == confirmed.json()["report_id"]
+    assert confirmed_report.json()["farmer_confirmed"] is True
+
+    monkeypatch.setattr(reports_router.settings, "pdf_dir", str(tmp_path / f"api-{journey['code']}"))
+    pdf_response = await client.get(f"/api/v1/sessions/{session_id}/pdf")
+    assert pdf_response.status_code == 200
+    assert pdf_response.headers["content-type"] == "application/pdf"
+    assert pdf_response.content.startswith(b"%PDF-")
 
     session_restored = await client.get(f"/api/v1/sessions/{session_id}")
     turns_restored = await client.get(f"/api/v1/sessions/{session_id}/turns")

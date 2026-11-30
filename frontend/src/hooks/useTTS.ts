@@ -6,20 +6,32 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { synthesizeTTS } from '../api'
 
+export const BROWSER_TTS_RATE = 1.30
+export const AUDIO_TTS_PLAYBACK_RATE = 1.30
+export const TTS_PITCH = 0.78
+
 export type TTSStatus = 'idle' | 'loading' | 'speaking' | 'error'
 
 function findMatchingVoice(voices: SpeechSynthesisVoice[], targetLang: string): SpeechSynthesisVoice | null {
   const normTarget = targetLang.toLowerCase().replace('_', '-')
   const langPrefix = normTarget.split('-')[0]
 
-  const exact = voices.find((v) => v.lang.toLowerCase().replace('_', '-') === normTarget)
-  if (exact) return exact
-
-  const prefix = voices.find((v) => {
-    const vLang = v.lang.toLowerCase().replace('_', '-')
-    return vLang.startsWith(`${langPrefix}-`) || vLang === langPrefix
+  const matching = voices.filter((voice) => {
+    const voiceLang = voice.lang.toLowerCase().replace('_', '-')
+    return voiceLang === normTarget || voiceLang.startsWith(`${langPrefix}-`) || voiceLang === langPrefix
   })
-  return prefix ?? null
+  if (matching.length === 0) return null
+
+  // Prefer exact locale and local-device voices. The Web Speech API does not expose
+  // a reliable gender field, so voice names are not used to infer or claim gender.
+  return [...matching].sort((a, b) => {
+    const aExact = a.lang.toLowerCase().replace('_', '-') === normTarget ? 1 : 0
+    const bExact = b.lang.toLowerCase().replace('_', '-') === normTarget ? 1 : 0
+    if (aExact !== bExact) return bExact - aExact
+    if (a.localService !== b.localService) return a.localService ? -1 : 1
+    if (a.default !== b.default) return b.default ? 1 : -1
+    return a.name.localeCompare(b.name)
+  })[0]
 }
 
 export function useTTS(lang = 'te-IN') {
@@ -114,6 +126,12 @@ export function useTTS(lang = 'te-IN') {
 
         const audio = new Audio(objectUrl)
         audioRef.current = audio
+        audio.playbackRate = AUDIO_TTS_PLAYBACK_RATE
+        audio.preservesPitch = true
+        const webkitAudio = audio as HTMLAudioElement & { webkitPreservesPitch?: boolean }
+        if ('webkitPreservesPitch' in webkitAudio) {
+          webkitAudio.webkitPreservesPitch = true
+        }
 
         audio.onplay = () => {
           if (playIdRef.current === currentPlayId) {
@@ -169,8 +187,8 @@ export function useTTS(lang = 'te-IN') {
           const utterance = new SpeechSynthesisUtterance(clean)
           utterance.voice = selectedVoice
           utterance.lang = selectedVoice.lang
-          utterance.rate = 1.05
-          utterance.pitch = 1.0
+          utterance.rate = BROWSER_TTS_RATE
+          utterance.pitch = TTS_PITCH
           utterance.volume = 1.0
 
           utterance.onstart = () => {

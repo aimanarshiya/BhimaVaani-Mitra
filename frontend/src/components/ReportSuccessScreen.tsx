@@ -115,8 +115,6 @@ export function ReportSuccessScreen({
         replayVoice: 'पुष्टि फिर सुनें',
         stopVoice: 'आवाज़ रोकें',
         startNew: 'नई रिपोर्ट शुरू करें',
-        transparencyNote:
-          'यह फसल नुकसान रिपोर्ट आपके रिकॉर्ड के लिए तैयार की गई है। यह किसी सरकारी विभाग या बीमा कंपनी की आधिकारिक स्वीकृति नहीं है।',
       }
     : {
         heading: 'నివేదిక విజయవంతంగా తయారైంది!',
@@ -132,8 +130,6 @@ export function ReportSuccessScreen({
         replayVoice: 'నిర్ధారణను మళ్లీ వినండి',
         stopVoice: 'వాయిస్ ఆపండి',
         startNew: 'కొత్త నివేదిక ప్రారంభించండి',
-        transparencyNote:
-          'ఈ పంట నష్టం నివేదిక మీ రికార్డు కోసం రూపొందించబడింది. ఇది ప్రభుత్వ లేదా బీమా సంస్థ అధికారిక ఆమోదం కాదు.',
       }
 
   const isAudioBusy = tts.isSpeaking || tts.isLoading
@@ -279,11 +275,6 @@ export function ReportSuccessScreen({
             <span>{copy.startNew}</span>
           </button>
         </div>
-
-        {/* Transparent Non-Submission Notice */}
-        <p className="mt-4 text-[11px] text-gray-500 leading-relaxed" lang={language}>
-          {copy.transparencyNote}
-        </p>
       </div>
     </div>
   )

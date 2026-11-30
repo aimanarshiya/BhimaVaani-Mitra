@@ -36,7 +36,7 @@ export function ClaimReadyPanel({ status, isLoading, onRefresh, language }: Clai
     )
   }
 
-  const { score_pct, is_claimready, missing_required, missing_recommended, disclaimer } = status
+  const { score_pct, is_claimready, missing_required, missing_recommended } = status
 
   return (
     <div className={`card border-2 ${is_claimready ? 'border-green-400' : 'border-yellow-400'}`}>
@@ -95,11 +95,6 @@ export function ClaimReadyPanel({ status, isLoading, onRefresh, language }: Clai
           </ul>
         </div>
       )}
-
-      {/* Disclaimer — always shown */}
-      <div className="bg-gray-50 rounded-lg p-3 mt-2">
-        <p className="text-xs text-gray-500 telugu-text leading-relaxed">{te.claimReadyDisclaimer}</p>
-      </div>
     </div>
   )
 }

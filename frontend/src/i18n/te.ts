@@ -32,11 +32,10 @@ export const te = {
 
   // ClaimReady
   claimReadyHeading: 'నివేదిక స్థితి',                  // Report Status
-  claimReadyComplete: '✅ నివేదిక సంపూర్ణంగా ఉంది',     // Report is complete
-  claimReadyIncomplete: '⚠️ కొన్ని వివరాలు అవసరం',      // Some details needed
+  claimReadyComplete: 'నివేదిక సమాచారం పూర్తయింది',     // Report information complete
+  claimReadyIncomplete: 'కొన్ని ముఖ్య వివరాలు అవసరం',      // Some required details needed
   missingRequired: 'తప్పనిసరి వివరాలు లేవు:',           // Missing required:
   missingRecommended: 'సూచించిన వివరాలు లేవు:',         // Missing recommended:
-  claimReadyDisclaimer: 'గమనిక: ఈ స్కోర్ నివేదిక సమగ్రతను మాత్రమే చూపిస్తుంది. బీమా అర్హత లేదా పరిహారం హామీ ఇవ్వబడలేదు.',
 
   // Evidence
   uploadHeading: 'ఆధారాలు అప్‌లోడ్ చేయండి',           // Upload Evidence
@@ -77,8 +76,6 @@ export const te = {
   // Demo
   demoBanner: '🔵 డెమో మోడ్ — ఈ నివేదిక అభ్యాసం కోసం మాత్రమే',
 
-  // Disclaimer
-  disclaimer: 'ఈ నివేదిక రైతు అందించిన సమాచారం ఆధారంగా భీమవాణి సహాయంతో తయారు చేయబడింది. ఇది అధికారిక ప్రభుత్వ లేదా బీమా సంస్థ నివేదిక కాదు. నష్టపరిహారం హామీ ఇవ్వబడలేదు.',
 
   // Field labels
   fields: {

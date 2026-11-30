@@ -9,8 +9,16 @@ import { getCopy } from '../i18n/copy'
 import type { SupportedLanguageCode } from '../i18n/languages'
 import { localizedError } from '../i18n/errors'
 
-const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf']
-const ALLOWED_EXTS = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.pdf']
+const ALLOWED_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'image/heic',
+  'image/heif',
+  'application/pdf',
+]
+const ALLOWED_EXTS = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.heic', '.heif', '.pdf']
 const MAX_MB = 10
 
 interface EvidenceUploadProps {
@@ -74,7 +82,7 @@ export function EvidenceUpload({ sessionId, existingFiles, onUploaded, language 
         <input
           ref={fileInputRef}
           type="file"
-          accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,image/*,application/pdf"
+          accept=".jpg,.jpeg,.png,.webp,.gif,.heic,.heif,.pdf,image/*,application/pdf"
           onChange={handleFileSelect}
           className="hidden"
           id="evidence-file-input"

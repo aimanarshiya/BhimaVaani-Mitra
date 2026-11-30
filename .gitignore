@@ -234,6 +234,26 @@ backend/uploads/
 backend/pdfs/
 backend/tts_cache/
 
+# Local database backups and generated farmer data
+/project_backups/
+/uploads/
+/pdfs/
+/tts_cache/
+*.sql
+!mysql/**/*.sql
+*.dump
+*.sql.gz
+*.bak
+*.backup
+
+# Local temporary files and build caches
+*.tmp
+*.temp
+*.swp
+*~
+.vite/
+*.tsbuildinfo
+
 # Test and coverage artifacts
 .pytest_cache/
 coverage/

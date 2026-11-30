@@ -40,6 +40,7 @@ app = FastAPI(
         "Telugu-first. India-wide by design."
     ),
     version="2.0.0",
+    openapi_url="/api/openapi.json",
     lifespan=lifespan,
     docs_url="/api/docs",
     redoc_url="/api/redoc",
@@ -58,7 +59,14 @@ app.add_middleware(
 # Global exception handler — never leak stack traces to client
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
-    logger.error(f"Unhandled exception: {exc}", exc_info=True)
+    route = request.scope.get("route")
+    route_path = getattr(route, "path", "<unmatched>")
+    logger.error(
+        "Unhandled exception type=%s method=%s route=%s",
+        type(exc).__name__,
+        request.method,
+        route_path,
+    )
     return JSONResponse(
         status_code=500,
         content={

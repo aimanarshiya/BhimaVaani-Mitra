@@ -19,6 +19,29 @@ def test_tts_service_demo_mode_returns_none(tmp_path):
     assert svc.synthesize("నమస్కారం", lang="te") is None
 
 
+def test_telugu_welcome_greeting_is_exact():
+    from app.languages.te.language import TeluguLanguage
+
+    greeting = TeluguLanguage().stage_question("STAGE_1_GREETING")
+    assert greeting == (
+        "నమస్కారం, నేను మీ భీమావాణిని. మీ పంట నష్టం గురించి మాకు చెప్పండి. "
+        "నేను నివేదికను తయారు చేస్తాను."
+    )
+
+
+def test_frontend_voice_character_configuration():
+    repo_root = Path(__file__).resolve().parents[2]
+    hook = (repo_root / "frontend" / "src" / "hooks" / "useTTS.ts").read_text(encoding="utf-8")
+
+    assert "export const BROWSER_TTS_RATE = 1.30" in hook
+    assert "export const AUDIO_TTS_PLAYBACK_RATE = 1.30" in hook
+    assert "export const TTS_PITCH = 0.78" in hook
+    assert "audio.preservesPitch = true" in hook
+    assert "webkitPreservesPitch = true" in hook
+    assert "utterance.pitch = TTS_PITCH" in hook
+    assert "audio.preservesPitch = false" not in hook
+
+
 def test_tts_service_caches_mp3(tmp_path):
     svc = TTSService(provider="browser", cache_dir=str(tmp_path))
     fake_mp3 = b"ID3\x03\x00\x00\x00\x00\x00\x00fake-mp3-data"

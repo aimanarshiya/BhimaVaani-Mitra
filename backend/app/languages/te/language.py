@@ -14,9 +14,8 @@ class TeluguLanguage(BaseLanguage):
     def prompts(self) -> ConversationPrompts:
         return ConversationPrompts(
             greeting=(
-                "నమస్కారం! నేను భీమవాణి. "
-                "మీ పంట నష్ట నివేదిక తయారు చేయడంలో నేను మీకు సహాయం చేస్తాను. "
-                "మొదట మీ పేరు చెప్పండి."
+                "నమస్కారం, నేను మీ భీమావాణిని. మీ పంట నష్టం గురించి మాకు చెప్పండి. "
+                "నేను నివేదికను తయారు చేస్తాను."
             ),
             ask_name=(
                 "మీ పేరు ఏమిటి?"

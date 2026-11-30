@@ -20,6 +20,7 @@ from app.models import ClaimReadyCheck, CropReport, EvidenceFile, Session
 from app.schemas import ConfirmReportRequest, CropReportOut, CropReportUpdate
 from app.services.claimready import ClaimReadyService
 from app.services.pdf import PDFService
+from app.services.pmfby import PMFBYIntimationService
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1/sessions", tags=["reports"])
@@ -141,6 +142,21 @@ async def get_claimready(session_id: str, db: AsyncSession = Depends(get_db)):
     await db.commit()
 
     return svc.build_response(check, session_id, session.language_code)
+
+
+@router.get("/{session_id}/pmfby-intimation", response_model=dict)
+async def get_pmfby_intimation(session_id: str, db: AsyncSession = Depends(get_db)):
+    """Prepare an application-generated PMFBY-oriented intimation summary."""
+    session = (await db.execute(select(Session).where(Session.id == session_id))).scalar_one_or_none()
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    report = await _get_report_or_404(session_id, db)
+    evidence_result = await db.execute(
+        select(EvidenceFile).where(EvidenceFile.report_id == report.id)
+    )
+    evidence_files = evidence_result.scalars().all()
+    return PMFBYIntimationService().build(report, list(evidence_files))
 
 
 @router.get("/{session_id}/pdf")

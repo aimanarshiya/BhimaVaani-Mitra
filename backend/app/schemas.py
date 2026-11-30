@@ -83,26 +83,54 @@ class TurnResponse(BaseModel):
 class CropReportOut(BaseModel):
     id: str
     session_id: str
+    # A. Farmer
     farmer_name: Optional[str]
+    mobile_number: Optional[str] = None
     state: Optional[str]
     district: Optional[str]
+    mandal: Optional[str] = None
     village: Optional[str]
+    address: Optional[str] = None
+    # B. Farm
     farm_location_text: Optional[str]
+    survey_number: Optional[str] = None
+    land_area_acres: Optional[Decimal] = None
+    ownership_status: Optional[str] = None
+    # C. Crop
     crop_type: Optional[str]
     crop_variety: Optional[str]
+    crop_season: Optional[str] = None
     sowing_date: Optional[date]
+    crop_growth_stage: Optional[str] = None
+    # D. Incident & E. Loss
     affected_area_acres: Optional[Decimal]
     incident_type: Optional[str]
     incident_date: Optional[date]
+    incident_time: Optional[str] = None
     incident_description: Optional[str]
+    incident_cause: Optional[str] = None
     loss_percentage: Optional[Decimal]
+    estimated_affected_quantity: Optional[str] = None
+    farmer_loss_estimate: Optional[str] = None
     loss_description: Optional[str]
+    # F. Insurance
+    pmfby_enrolled: Optional[str] = None
     insurance_policy_number: Optional[str]
     insurance_company: Optional[str]
+    insured_crop_season: Optional[str] = None
+    insured_crop: Optional[str] = None
+    sum_insured: Optional[Decimal] = None
+    # G. Local Officials
     patwari_name: Optional[str]
+    patwari_contact: Optional[str] = None
     revenue_circle: Optional[str]
     witnesses: Optional[str]
+    local_authority_info: Optional[str] = None
     additional_notes: Optional[str]
+    # I. Farmer Declaration
+    review_status: str = "draft"
+    corrections_log: Optional[list[dict]] = None
+    generation_consent: bool = False
     farmer_confirmed: bool
     confirmed_at: Optional[datetime]
     pdf_path: Optional[str]
@@ -115,24 +143,45 @@ class CropReportOut(BaseModel):
 class CropReportUpdate(BaseModel):
     """Partial update from farmer corrections."""
     farmer_name: Optional[str] = None
+    mobile_number: Optional[str] = None
     state: Optional[str] = None
     district: Optional[str] = None
+    mandal: Optional[str] = None
     village: Optional[str] = None
+    address: Optional[str] = None
+    farm_location_text: Optional[str] = None
+    survey_number: Optional[str] = None
+    land_area_acres: Optional[Decimal] = Field(default=None, ge=0)
+    ownership_status: Optional[str] = None
     crop_type: Optional[str] = None
     crop_variety: Optional[str] = None
+    crop_season: Optional[str] = None
     sowing_date: Optional[date] = None
+    crop_growth_stage: Optional[str] = None
     affected_area_acres: Optional[Decimal] = Field(default=None, ge=0)
     incident_type: Optional[str] = None
     incident_date: Optional[date] = None
+    incident_time: Optional[str] = None
     incident_description: Optional[str] = None
+    incident_cause: Optional[str] = None
     loss_percentage: Optional[Decimal] = Field(default=None, ge=0, le=100)
+    estimated_affected_quantity: Optional[str] = None
+    farmer_loss_estimate: Optional[str] = None
     loss_description: Optional[str] = None
+    pmfby_enrolled: Optional[str] = Field(default=None, pattern=r"^(yes|no|unknown)$")
     insurance_policy_number: Optional[str] = None
     insurance_company: Optional[str] = None
+    insured_crop_season: Optional[str] = None
+    insured_crop: Optional[str] = None
+    sum_insured: Optional[Decimal] = Field(default=None, ge=0)
     patwari_name: Optional[str] = None
+    patwari_contact: Optional[str] = None
     revenue_circle: Optional[str] = None
     witnesses: Optional[str] = None
+    local_authority_info: Optional[str] = None
     additional_notes: Optional[str] = None
+    review_status: Optional[str] = Field(default=None, pattern=r"^(draft|reviewed|confirmed)$")
+    generation_consent: Optional[bool] = None
 
 
 class ConfirmReportRequest(BaseModel):
@@ -149,6 +198,7 @@ class EvidenceFileOut(BaseModel):
     original_name: str
     mime_type: str
     size_bytes: int
+    evidence_category: str = "crop_photo"
     description: Optional[str]
     uploaded_at: datetime
 
@@ -226,6 +276,27 @@ class GeminiFollowUpResponse(BaseModel):
     follow_up_questions: list[FollowUpQuestionItem] = Field(
         default_factory=list, max_length=2
     )
+
+
+class PMFBYIntimationOut(BaseModel):
+    """PMFBY-oriented intimation summary prepared from the shared CropReport."""
+    report_id: str
+    session_id: str
+    application_reference: Optional[str] = None
+    reference_type: str = "application_generated_not_official_acknowledgement"
+    is_official_submission: bool = False
+    is_insurance_eligible: bool = False
+    is_claim_approved: bool = False
+    incident_category: Optional[str] = None
+    incident_datetime: dict
+    location_and_crop: dict
+    damage_and_loss: dict
+    insurance_details: dict
+    evidence_references: list[dict]
+    intimation_window_notice: dict
+    missing_information: list[dict]
+    next_steps: list[dict]
+    official_channels: dict
 
 
 # ─── TTS ──────────────────────────────────────────────────────────────────────

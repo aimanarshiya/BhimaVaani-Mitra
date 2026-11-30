@@ -33,13 +33,6 @@ export function PortalHeader({
 
         {/* Right: Non-interactive notice + Language Selection / Session Badge */}
         <div className="flex items-center gap-3 flex-wrap">
-          <span
-            className="text-[11px] text-gray-500 border border-gray-200 bg-gray-50 px-2 py-0.5 rounded select-none"
-            aria-label="More languages coming soon"
-          >
-            More languages coming soon
-          </span>
-
           {!sessionActive && onSelectLang ? (
             <div
               className="inline-flex rounded border border-gray-300 bg-gray-50 p-0.5"

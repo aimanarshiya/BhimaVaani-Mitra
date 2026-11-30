@@ -33,24 +33,42 @@ export interface CropReport {
   id: string
   session_id: string
   farmer_name: string | null
+  mobile_number: string | null
   state: string | null
   district: string | null
+  mandal: string | null
   village: string | null
+  address: string | null
   farm_location_text: string | null
+  survey_number: string | null
+  land_area_acres: string | null
+  ownership_status: string | null
   crop_type: string | null
   crop_variety: string | null
+  crop_season: string | null
   sowing_date: string | null
+  crop_growth_stage: string | null
   affected_area_acres: string | null
   incident_type: string | null
   incident_date: string | null
+  incident_time: string | null
   incident_description: string | null
+  incident_cause: string | null
   loss_percentage: string | null
+  estimated_affected_quantity: string | null
+  farmer_loss_estimate: string | null
   loss_description: string | null
+  pmfby_enrolled: string | null
   insurance_policy_number: string | null
   insurance_company: string | null
+  insured_crop_season: string | null
+  insured_crop: string | null
+  sum_insured: string | null
   patwari_name: string | null
+  patwari_contact: string | null
   revenue_circle: string | null
   witnesses: string | null
+  local_authority_info: string | null
   additional_notes: string | null
   farmer_confirmed: boolean
   confirmed_at: string | null
@@ -88,6 +106,35 @@ export interface EvidenceFile {
   size_bytes: number
   description: string | null
   uploaded_at: string
+}
+
+export interface PMFBYIntimation {
+  report_id: string
+  session_id: string
+  application_reference: string | null
+  reference_type: string
+  is_official_submission: false
+  is_insurance_eligible: false
+  is_claim_approved: false
+  incident_category: string | null
+  incident_datetime: { date: string | null; approximate_time: string | null }
+  location_and_crop: Record<string, string | null>
+  damage_and_loss: Record<string, string | number | null>
+  insurance_details: Record<string, string | number | null>
+  evidence_references: EvidenceFile[]
+  intimation_window_notice: {
+    applicability: 'applicable_72h' | 'not_applicable_uninsured' | 'not_universal_verify'
+    show_72h_reminder: boolean
+    headline_en: string
+    headline_te: string
+    headline_hi: string
+    guidance_en: string
+    guidance_te: string
+    guidance_hi: string
+  }
+  missing_information: Array<{ field: string; label_en: string; label_te: string; label_hi: string; importance: string }>
+  next_steps: Array<Record<string, string>>
+  official_channels: Record<string, string>
 }
 
 export interface TurnSubmitResponse {

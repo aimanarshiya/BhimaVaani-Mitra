@@ -133,6 +133,7 @@ async def test_patch_confirmed_report_rejected(client):
     await client.patch(f"/api/v1/sessions/{sid}/report", json={
         "farmer_name": "రాఘవేంద్ర", "district": "కృష్ణా", "crop_type": "వరి",
         "incident_type": "వరదలు", "incident_date": "2026-10-15",
+        "affected_area_acres": 3.0, "loss_description": "వరద నష్టం",
     })
     await client.get(f"/api/v1/sessions/{sid}/claimready")
     report = (await client.get(f"/api/v1/sessions/{sid}/report")).json()
@@ -152,6 +153,7 @@ async def test_duplicate_confirmation_returns_same_report_reference(client):
     await client.patch(f"/api/v1/sessions/{sid}/report", json={
         "farmer_name": "రాఘవేంద్ర", "district": "కృష్ణా", "crop_type": "వరి",
         "incident_type": "వరదలు", "incident_date": "2026-10-15",
+        "affected_area_acres": 3.0, "loss_description": "వరద నష్టం",
     })
     await client.get(f"/api/v1/sessions/{sid}/claimready")
     report = (await client.get(f"/api/v1/sessions/{sid}/report")).json()
@@ -171,6 +173,7 @@ async def test_confirmation_rejects_stale_preview_after_correction(client):
     await client.patch(f"/api/v1/sessions/{sid}/report", json={
         "farmer_name": "రాఘవేంద్ర", "district": "కృష్ణా", "crop_type": "వరి",
         "incident_type": "వరదలు", "incident_date": "2026-10-15",
+        "affected_area_acres": 3.0, "loss_description": "వరద నష్టం",
     })
     await client.get(f"/api/v1/sessions/{sid}/claimready")
     stale_at = (await client.get(f"/api/v1/sessions/{sid}/report")).json()["updated_at"]

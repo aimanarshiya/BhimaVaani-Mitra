@@ -43,6 +43,7 @@ export function useVoiceInput(lang = 'te-IN'): VoiceInputResult {
   const stateRef = useRef<VoiceState>('idle')
   const recognitionRef = useRef<SpeechRecognition | null>(null)
   const finalTranscriptRef = useRef('')
+  const interimTranscriptRef = useRef('')
   const intentionalStopRef = useRef(false)
   const startTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -81,7 +82,7 @@ export function useVoiceInput(lang = 'te-IN'): VoiceInputResult {
     intentionalStopRef.current = false
 
     recognition.lang = lang
-    recognition.continuous = false
+    recognition.continuous = true
     recognition.interimResults = true
     recognition.maxAlternatives = 1
 
@@ -119,6 +120,7 @@ export function useVoiceInput(lang = 'te-IN'): VoiceInputResult {
         finalTranscriptRef.current = (finalTranscriptRef.current + ' ' + final).trim()
         setTranscript(finalTranscriptRef.current)
       }
+      interimTranscriptRef.current = interim.trim()
       setInterimTranscript(interim)
     }
 
@@ -152,8 +154,16 @@ export function useVoiceInput(lang = 'te-IN'): VoiceInputResult {
 
     recognition.onend = () => {
       clearStartTimeout()
-      setInterimTranscript('')
       recognitionRef.current = null
+
+      // Promote any remaining interim speech if user released mic before isFinal fired
+      if (!finalTranscriptRef.current && interimTranscriptRef.current) {
+        finalTranscriptRef.current = interimTranscriptRef.current
+      } else if (interimTranscriptRef.current && !finalTranscriptRef.current.endsWith(interimTranscriptRef.current)) {
+        finalTranscriptRef.current = (finalTranscriptRef.current + ' ' + interimTranscriptRef.current).trim()
+      }
+      interimTranscriptRef.current = ''
+      setInterimTranscript('')
 
       if (finalTranscriptRef.current) {
         setTranscript(finalTranscriptRef.current)
@@ -182,6 +192,7 @@ export function useVoiceInput(lang = 'te-IN'): VoiceInputResult {
 
     cleanup()
     finalTranscriptRef.current = ''
+    interimTranscriptRef.current = ''
     setTranscript('')
     setInterimTranscript('')
     updateState('requesting')
@@ -217,11 +228,19 @@ export function useVoiceInput(lang = 'te-IN'): VoiceInputResult {
         recognitionRef.current.stop()
       } catch {}
     }
-    updateState(finalTranscriptRef.current ? 'done' : 'idle')
+    const merged = (finalTranscriptRef.current || interimTranscriptRef.current).trim()
+    if (merged) {
+      finalTranscriptRef.current = merged
+      setTranscript(merged)
+      updateState('done')
+    } else {
+      updateState('idle')
+    }
   }, [clearStartTimeout, updateState])
 
   const resetTranscript = useCallback(() => {
     finalTranscriptRef.current = ''
+    interimTranscriptRef.current = ''
     setTranscript('')
     setInterimTranscript('')
     updateState('idle')
