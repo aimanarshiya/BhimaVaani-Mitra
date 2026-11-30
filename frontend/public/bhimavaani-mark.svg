@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
+  <!-- Clean circular badge -->
+  <circle cx="32" cy="32" r="29" fill="#FFFFFF" stroke="#1F6E43" stroke-width="3" />
+  <!-- Subtle golden sun arc (growth & agriculture) -->
+  <path d="M13 28C15 17 24 11 35 12C40 12.5 44 14.5 47 17.5C40 15.5 31 17 24 22C19 25.5 16 30 14 35C13 32.5 12.5 30 13 28Z" fill="#F4B41A" />
+  <!-- Branded microphone (voice interaction) in deep navy -->
+  <rect x="24" y="19" width="10" height="16" rx="5" fill="#1B365D" />
+  <path d="M20.5 30.5C20.5 35.2 24.3 39 29 39C33.7 39 37.5 35.2 37.5 30.5" stroke="#1B365D" stroke-width="2.4" stroke-linecap="round" />
+  <line x1="29" y1="39" x2="29" y2="43.5" stroke="#1B365D" stroke-width="2.4" stroke-linecap="round" />
+  <!-- Voice sound waves -->
+  <path d="M40.5 23.5C42.5 25.5 43.5 28 43.5 30.5C43.5 33 42.5 35.5 40.5 37.5" stroke="#1F6E43" stroke-width="2.2" stroke-linecap="round" />
+  <path d="M44.5 20C47.5 23 49 26.5 49 30.5C49 34.5 47.5 38 44.5 41" stroke="#52B788" stroke-width="2" stroke-linecap="round" />
+  <!-- Crop leaf on right -->
+  <path d="M44 46C44 46 45 39 49 35C52 32 55 31 55 31C55 31 54.5 35 51.5 39C48.5 43 46 45 44 46Z" fill="#1F6E43" />
+  <!-- Agricultural fields at bottom -->
+  <path d="M9 46C18 42 32 42 55 46C50 54 41 59 32 59C23 59 14 54 9 46Z" fill="#1F6E43" />
+  <path d="M16 50C24 47.5 35 47.5 48 50" stroke="#74C69D" stroke-width="1.8" stroke-linecap="round" />
+  <path d="M20 54C27 52 36 52 44 54" stroke="#74C69D" stroke-width="1.6" stroke-linecap="round" />
+</svg>

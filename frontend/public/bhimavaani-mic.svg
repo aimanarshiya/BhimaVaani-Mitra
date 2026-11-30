@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" fill="none">
+  <!-- Branded microphone capsule -->
+  <rect x="17" y="7" width="14" height="22" rx="7" fill="#1F6E43" />
+  <!-- Subtle golden accent highlight on capsule -->
+  <path d="M21 12V20" stroke="#F4B41A" stroke-width="2" stroke-linecap="round" />
+  <!-- Stand & cradle -->
+  <path d="M12 23C12 29.6 17.4 35 24 35C30.6 35 36 29.6 36 23" stroke="#1B365D" stroke-width="2.6" stroke-linecap="round" />
+  <line x1="24" y1="35" x2="24" y2="41" stroke="#1B365D" stroke-width="2.6" stroke-linecap="round" />
+  <line x1="17" y1="41" x2="31" y2="41" stroke="#1B365D" stroke-width="2.6" stroke-linecap="round" />
+  <!-- Sound wave arcs -->
+  <path d="M38 15C40.2 17.2 41.5 20 41.5 23C41.5 26 40.2 28.8 38 31" stroke="#52B788" stroke-width="2" stroke-linecap="round" />
+  <path d="M10 15C7.8 17.2 6.5 20 6.5 23C6.5 26 7.8 28.8 10 31" stroke="#52B788" stroke-width="2" stroke-linecap="round" />
+</svg>

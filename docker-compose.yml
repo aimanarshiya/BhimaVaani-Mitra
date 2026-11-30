@@ -1,0 +1,108 @@
+services:
+  # ─────────────────────────────────────────────
+  # MySQL 8.0 — Primary database
+  # ─────────────────────────────────────────────
+  mysql:
+    image: mysql:8.0
+    container_name: bhimavaani-mysql
+    restart: unless-stopped
+    environment:
+      # Local demo defaults only. Override these for any non-demo deployment.
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-bhima_demo_root}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-bhimavaani}
+      MYSQL_USER: ${MYSQL_USER:-bhima}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-bhima_demo_password}
+    ports:
+      - "3307:3306"   # 3307 on host to avoid conflicts with local MySQL
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./mysql/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "${MYSQL_USER:-bhima}", "-p${MYSQL_PASSWORD:-bhima_demo_password}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # ─────────────────────────────────────────────
+  # FastAPI Backend
+  # ─────────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: bhimavaani-backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-mysql+aiomysql://bhima:bhima_demo_password@mysql:3306/bhimavaani}
+      DEMO_MODE: ${DEMO_MODE:-true}
+      APP_NAME: ${APP_NAME:-BhimaVaani Mitra}
+      APP_ENV: ${APP_ENV:-development}
+      SECRET_KEY: ${SECRET_KEY:-demo-only-change-before-deployment}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost,http://localhost:3000,http://localhost:5173}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-10}
+      TTS_PROVIDER: ${TTS_PROVIDER:-browser}
+      GOOGLE_APPLICATION_CREDENTIALS: ${GOOGLE_APPLICATION_CREDENTIALS:-}
+      GOOGLE_CLOUD_PROJECT: ${GOOGLE_CLOUD_PROJECT:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.0-flash}
+      UPLOAD_DIR: /app/uploads
+      PDF_DIR: /app/pdfs
+      TTS_CACHE_DIR: /app/tts_cache
+    volumes:
+      - evidence_uploads:/app/uploads
+      - pdf_outputs:/app/pdfs
+      - tts_cache:/app/tts_cache
+    networks:
+      - internal
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # ─────────────────────────────────────────────
+  # React Frontend (built, served by nginx)
+  # ─────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: bhimavaani-frontend
+    restart: unless-stopped
+    networks:
+      - internal
+
+  # ─────────────────────────────────────────────
+  # nginx — Reverse proxy and static file server
+  # ─────────────────────────────────────────────
+  nginx:
+    image: nginx:alpine
+    container_name: bhimavaani-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      - internal
+    depends_on:
+      - backend
+      - frontend
+
+networks:
+  internal:
+    driver: bridge
+
+volumes:
+  mysql_data:
+  evidence_uploads:
+  pdf_outputs:
+  tts_cache:
