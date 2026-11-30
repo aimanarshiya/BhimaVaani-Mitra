@@ -425,3 +425,13 @@ python tests/test_claimready_standalone.py → 10/10 PASS ✅
 - Worktree inventory remains **43 modified tracked + 29 untracked + 0 staged**. The final audit now provides the exact A/B/C candidate inventory and provenance limits. Historical entries above are retained.
 - **Publication is not ready for approval** until the owner selects files, reviews the rollback migration and pre-existing worktree, and acknowledges the demo-only security limitations.
 - Reports: [final readiness audit](project_docs/audit/2026-11-30_final_release_readiness_audit.md) and [implementation report](project_docs/audit/2026-11-30_final_release_implementation_report.md).
+
+## Final Submission Published — 2026-11-30
+
+- The reviewed **61-file** release candidate was committed on `main` as `980f263dcb8485c3ddf12b47f983406dfb255375` (`Prepare BhimaVaani Mitra final submission`) and pushed successfully to `origin/main`; post-push fetch matched that hash.
+- Final `git diff --cached --check` and `docker compose config -q` passed. Frontend and API health returned HTTP 200; backend/MySQL were healthy and frontend/Nginx running.
+- Verification evidence: prior isolated backend suite **163 passed**; sanitized comprehensive-model tests **7 passed**; focused Telugu workflow tests **2 passed**; frontend TypeScript/production build passed.
+- Release excludes `.env`, SQL dump/local runtime data, the optional rollback migration, and older exploratory audit reports. Excluded user files remain untouched and untracked/ignored.
+- No migration or database operation was performed. No video was recorded; use [the synthetic-data recording script](project_docs/demo/VIDEO_RECORDING_SCRIPT.md).
+- Physical microphone/speaker quality, external TTS availability, and visual PDF glyph review remain manual. The application remains demo-only and does not submit claims or establish eligibility/compensation.
+- Full execution details: [final submission execution report](project_docs/audit/2026-11-30_final_submission_execution.md).

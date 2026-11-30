@@ -137,3 +137,13 @@
 - Provenance is partial: earlier phase audits record pre-existing worktree changes, but the available Git baseline does not provide a complete per-file starting snapshot.
 - **Publication is not ready for approval** pending owner selection/review of candidate paths, rollback behavior, the broader dirty tree, and demo-only security limitations. No staging, commit, push, reset, migration, or database write occurred.
 - Reports: [final readiness audit](audit/2026-11-30_final_release_readiness_audit.md) and [implementation report](audit/2026-11-30_final_release_implementation_report.md).
+
+## Final Submission Published — 2026-11-30
+
+- The explicitly reviewed **61-file** release candidate was committed on `main` as `980f263dcb8485c3ddf12b47f983406dfb255375` (`Prepare BhimaVaani Mitra final submission`) and pushed successfully to `origin/main`; a post-push fetch confirmed the matching hash.
+- Final `git diff --cached --check` and `docker compose config -q` passed. The application returned HTTP 200 on localhost and API health; backend/MySQL were healthy, frontend/Nginx running.
+- Backend suite (prior isolated run): **163 passed**; sanitized comprehensive-model tests: **7 passed**; focused Telugu workflow tests: **2 passed**; frontend TypeScript/production build passed.
+- Release includes application/configuration/schema/forward migration, selected tests, README/setup/submission docs, current audits/progress, and demo recording instructions. It excludes `.env`, SQL dump/local runtime data, the optional rollback migration, and older exploratory audit reports. Excluded files were preserved.
+- No migration or database operation was performed. No video was recorded; see [the actual-screen recording script](demo/VIDEO_RECORDING_SCRIPT.md).
+- Physical microphone/speaker quality, external TTS availability, and visual PDF glyph review remain manual. Demo mode has no authentication and does not submit claims or establish eligibility/compensation.
+- Details: [final submission execution report](audit/2026-11-30_final_submission_execution.md).

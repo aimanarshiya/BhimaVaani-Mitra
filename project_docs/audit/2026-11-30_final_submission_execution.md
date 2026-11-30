@@ -15,8 +15,8 @@ The user authorized preparing and publishing a minimal safe release to `origin/m
 - Telugu extractor smoke check, no database writes: synthetic partial story produced crop, incident, and date while leaving farmer name, district, and area missing as expected.
 - Focused isolated Telugu flow tests: **2 passed**, covering story extraction/completeness and confirmation/PDF response.
 - Local application checks: frontend HTTP 200; API health HTTP 200 with `db_connected=true`; all four Compose services running (backend/MySQL healthy).
-- `docker compose config -q`: passed before staging; repeat before publication.
-- `git diff --check`: to be recorded after staging.
+- `docker compose config -q`: **passed** after final staging.
+- `git diff --cached --check`: **passed** after final staging.
 - No migration, reset, database write, or volume change was performed. No additional live demo session was created.
 
 ## Release selection
@@ -30,7 +30,15 @@ Excluded without deleting:
 - The rollback migration, because normal setup does not require it and it drops migration-added columns/values.
 - Older exploratory/investigation audits not required for the release; they remain in the worktree.
 
-The exact staged path list was reviewed against the explicit selection: **61 files**. `.env`, the SQL dump, rollback migration, and older exploratory audit files are not included. The staged diff whitespace check, final commit hash, remote result, and final push status are to be recorded after publication is verified.
+The exact staged path list was reviewed against the explicit selection: **61 files**. `.env`, the SQL dump, rollback migration, and older exploratory audit files are not included. The comprehensive-model test now uses unmistakably synthetic identity/location/policy values; its migration test requires the forward migration and checks rollback parity only when that optional file is present. The sanitized test passed **7/7** after this change.
+
+## GitHub publication
+
+- Branch: `main`; remote: `origin` (`aimanarshiya/BhimaVaani-Mitra`).
+- Before commit, `origin/main` matched the local base commit and no remote work was overwritten.
+- Release commit: `980f263dcb8485c3ddf12b47f983406dfb255375` (`Prepare BhimaVaani Mitra final submission`).
+- Push: **SUCCESS**. A post-push fetch confirmed `origin/main` matched the release commit hash.
+- No force-push, reset, history rewrite, or broad staging command was used. The rollback migration and 12 older untracked audit reports remain in the working tree, unstaged and preserved.
 
 ## Demonstration
 
